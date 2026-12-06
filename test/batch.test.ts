@@ -39,12 +39,21 @@ describe("collectResults", () => {
         expect(result.errors).toEqual({});
     });
 
-    it("puts upstream non-2xx into errors", () => {
+    it("forwards upstream non-2xx bodies and records the status", () => {
         const result = collectResults([success("ark", '{"error":"no"}', 401)]);
 
-        expect(result.data).toEqual({});
+        expect(result.data).toEqual({ ark: { error: "no" } });
         expect(result.errors).toEqual({
             ark: { code: "UPSTREAM_ERROR", message: "Upstream HTTP 401", status: 401 },
+        });
+    });
+
+    it("forwards a non-JSON upstream error body as a string", () => {
+        const result = collectResults([success("html", "<html>bad</html>", 502)]);
+
+        expect(result.data).toEqual({ html: "<html>bad</html>" });
+        expect(result.errors).toEqual({
+            html: { code: "UPSTREAM_ERROR", message: "Upstream HTTP 502", status: 502 },
         });
     });
 

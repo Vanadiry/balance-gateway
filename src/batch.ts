@@ -25,6 +25,9 @@ export function collectResults(results: QueryResult[]): BatchResult {
             continue;
         }
 
+        // 任何完成的上游响应都原样放进实例 ID 下，包括 4xx 和 5xx
+        Object.assign(data, envelope(result.instance, result.response));
+
         const status = result.response.status;
         if (status < 200 || status >= 300) {
             errors[result.instance] = {
@@ -32,10 +35,7 @@ export function collectResults(results: QueryResult[]): BatchResult {
                 message: `Upstream HTTP ${status}`,
                 status,
             };
-            continue;
         }
-
-        Object.assign(data, envelope(result.instance, result.response));
     }
 
     return { data, errors };

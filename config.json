@@ -8,7 +8,6 @@
     "instances": [
         {
             "id": "deepseek",
-            "label": "DeepSeek",
             "endpoint": "https://api.deepseek.com/user/balance",
             "auth": {
                 "scheme": "bearer",
@@ -17,7 +16,6 @@
         },
         {
             "id": "glm",
-            "label": "GLM",
             "endpoint": "https://open.bigmodel.cn/api/biz/account/query-customer-account-report",
             "auth": {
                 "scheme": "bearer",
@@ -26,7 +24,6 @@
         },
         {
             "id": "ark",
-            "label": "火山方舟",
             "endpoint": "https://billing.volcengineapi.com/",
             "query": {
                 "Action": "QueryBalanceAcct",
@@ -42,7 +39,6 @@
         },
         {
             "id": "ali",
-            "label": "阿里云",
             "endpoint": "https://business.aliyuncs.com/",
             "query": {
                 "Action": "QueryAccountBalance",

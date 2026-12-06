@@ -20,12 +20,11 @@ const instance: InstanceConfig = {
 
 const env: GatewayEnv = { CUSTOM_TOKEN: "tkn" };
 
-function stubFetch(body: unknown, status = 200, contentType = "application/json") {
+function stubFetch(body: unknown, status = 200) {
     const text = typeof body === "string" ? body : JSON.stringify(body);
     const mock = vi.fn(async () =>
         new Response(text, {
             status,
-            headers: { "content-type": contentType },
         }),
     );
     vi.stubGlobal("fetch", mock);
@@ -49,7 +48,6 @@ describe("execute", () => {
 
         expect(result.status).toBe(200);
         expect(JSON.parse(result.body)).toEqual({ data: { balance: 12.5 } });
-        expect(result.contentType).toBe("application/json");
 
         const [url, init] = firstCall(mock);
         expect(url).toBe("https://relay.example.com/balance?probe=1");
@@ -72,13 +70,12 @@ describe("execute", () => {
     });
 
     it("returns non-2xx responses without throwing", async () => {
-        stubFetch("unauthorized", 401, "text/plain");
+        stubFetch("unauthorized", 401);
 
         const result = await execute(instance, env);
 
         expect(result.status).toBe(401);
         expect(result.body).toBe("unauthorized");
-        expect(result.contentType).toBe("text/plain");
     });
 
     it("fails when a referenced secret is missing", async () => {

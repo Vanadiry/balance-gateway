@@ -133,14 +133,8 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
         fail(index, "body is not a string");
     }
 
-    const label = value.label;
-    if (label !== undefined && typeof label !== "string") {
-        fail(index, "label is not a string");
-    }
-
     return {
         id,
-        label,
         enabled: value.enabled !== false,
         endpoint,
         method,

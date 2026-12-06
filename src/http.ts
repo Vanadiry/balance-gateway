@@ -66,7 +66,6 @@ export async function sendRequest(
 
     return {
         status: response.status,
-        contentType: response.headers.get("content-type") ?? "application/json",
         body,
     };
 }

@@ -47,10 +47,6 @@
                         "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
                         "description": "实例 ID，客户端用它作为 target。"
                     },
-                    "label": {
-                        "type": "string",
-                        "description": "展示名"
-                    },
                     "enabled": {
                         "type": "boolean",
                         "default": true,

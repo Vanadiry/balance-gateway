@@ -3,7 +3,7 @@ import { envelope } from "../src/envelope";
 import type { RawResponse } from "../src/types";
 
 function response(body: string, status = 200): RawResponse {
-    return { status, contentType: "application/json", body };
+    return { status, body };
 }
 
 describe("envelope", () => {

@@ -19,20 +19,16 @@ export async function queryInstance(
     instance: InstanceConfig,
     env: GatewayEnv,
 ): Promise<QueryResult> {
-    const label = instance.label ?? instance.id;
     try {
         const response = await execute(instance, env);
         return {
             instance: instance.id,
-            label,
             ok: true,
             response,
-            fetchedAt: new Date().toISOString(),
         };
     } catch (error) {
         return {
             instance: instance.id,
-            label,
             ok: false,
             error: normalizeError(error),
         };

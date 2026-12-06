@@ -18,7 +18,6 @@ export interface AuthConfig {
 
 export interface InstanceConfig {
     id: string;
-    label?: string;
     enabled: boolean;
     endpoint: string;
     method: "GET" | "POST";
@@ -62,7 +61,6 @@ export interface AuthScheme {
 
 export interface RawResponse {
     status: number;
-    contentType: string;
     body: string;
 }
 
@@ -81,15 +79,12 @@ export type ErrorCode =
 
 export interface QuerySuccess {
     instance: string;
-    label: string;
     ok: true;
     response: RawResponse;
-    fetchedAt: string;
 }
 
 export interface QueryFailure {
     instance: string;
-    label: string;
     ok: false;
     error: { code: ErrorCode; message: string };
 }

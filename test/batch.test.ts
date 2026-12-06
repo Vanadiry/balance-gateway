@@ -9,17 +9,14 @@ function success(
 ): QueryResult {
     return {
         instance,
-        label: instance,
         ok: true,
-        response: { status, contentType: "application/json", body },
-        fetchedAt: "2026-12-06T00:00:00.000Z",
+        response: { status, body },
     };
 }
 
 function failure(instance: string, code: "TIMEOUT" | "CONFIG_ERROR"): QueryResult {
     return {
         instance,
-        label: instance,
         ok: false,
         error: { code, message: code },
     };

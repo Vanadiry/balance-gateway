@@ -5,7 +5,8 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Vanadiry/balance-gateway)
 
-请务必阅读[快速开始](docs/guide.md)，实例配置见[配置](docs/config.md)。
+请务必阅读[快速开始](docs/guide.md)来了解如何部署，实例配置见[配置](docs/config.md)。  
+English: [README-EN](docs/README-EN.md)
 
 ## 功能
 
@@ -20,7 +21,7 @@
 Worker 根据实例 ID 读取对应凭据，计算签名，向平台查询余额并统一返回。
 
 项目设计为代理请求并转发返回值，因此不止可以查询余额。  
-但我不建议做别的，防止违反一些平台的 TOC。
+但我不建议做别的，防止违反一些平台的 ToS。
 
 ## 背景
 

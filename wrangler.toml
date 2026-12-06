@@ -1,0 +1,11 @@
+name = "balance-gateway"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
+
+# 线上使用自定义域名，不要依赖 *.workers.dev
+# routes = [
+#     { pattern = "balance.example.com/*", zone_name = "example.com" }
+# ]

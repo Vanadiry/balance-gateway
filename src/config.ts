@@ -219,34 +219,15 @@ try {
     console.error(`invalid config: ${bundledError}`);
 }
 
-let overrideRaw: string | null = null;
-let overrideConfig: GatewayConfig | null = null;
-let overrideError: string | null = null;
+let warnedLegacyConfig = false;
 
-function parseOverride(raw: string): GatewayConfig {
-    if (overrideRaw === raw) {
-        if (overrideConfig) return overrideConfig;
-        throw new GatewayError("CONFIG_ERROR", overrideError ?? "Invalid CONFIG", 503);
-    }
-
-    try {
-        const parsed = parseConfig(JSON.parse(raw) as unknown);
-        overrideRaw = raw;
-        overrideConfig = parsed;
-        overrideError = null;
-        return parsed;
-    } catch (error) {
-        overrideRaw = raw;
-        overrideConfig = null;
-        overrideError = error instanceof Error ? error.message : String(error);
-        throw new GatewayError("CONFIG_ERROR", overrideError, 503);
-    }
-}
-
+// 配置只来自仓库里的 config.json，不再读取 CONFIG 变量
 export function getConfig(env?: GatewayEnv): GatewayConfig {
-    const raw = env?.CONFIG;
-    if (typeof raw === "string" && raw.trim().length > 0) {
-        return parseOverride(raw);
+    if (env?.CONFIG !== undefined && !warnedLegacyConfig) {
+        warnedLegacyConfig = true;
+        console.warn(
+            "CONFIG variable is ignored: edit config.json in the repository and redeploy",
+        );
     }
 
     if (!bundledConfig) {

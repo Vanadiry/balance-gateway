@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findInstance, getConfig, parseConfig } from "../src/config";
-import { GatewayError } from "../src/errors";
+import type { GatewayEnv } from "../src/types";
 
 const valid = {
     instances: [
@@ -63,7 +63,7 @@ describe("config parsing", () => {
         expect(() => getConfig()).not.toThrow();
     });
 
-    it("reads config from CONFIG env", () => {
+    it("ignores the legacy CONFIG env", () => {
         const config = getConfig({
             CONFIG: JSON.stringify({
                 instances: [
@@ -74,13 +74,13 @@ describe("config parsing", () => {
                     },
                 ],
             }),
-        });
+        } satisfies GatewayEnv);
 
-        expect(config.instances[0]!.id).toBe("relay");
+        expect(config.instances.some((item) => item.id === "relay")).toBe(false);
     });
 
-    it("rejects an invalid CONFIG env", () => {
-        expect(() => getConfig({ CONFIG: "{" })).toThrowError(GatewayError);
+    it("does not fail on an invalid CONFIG env", () => {
+        expect(() => getConfig({ CONFIG: "{" } satisfies GatewayEnv)).not.toThrow();
     });
 
     it("rejects duplicate ids", () => {

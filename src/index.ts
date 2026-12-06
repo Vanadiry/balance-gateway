@@ -6,6 +6,7 @@ import { GatewayError } from "./errors";
 import { authorize, type AccessGrant } from "./gateway-auth";
 import { normalizeTargets } from "./params";
 import { queryInstance } from "./query";
+import { redactBody } from "./redact";
 import type { GatewayEnv, InstanceConfig } from "./types";
 
 const VERSION = "0.1.0";
@@ -115,7 +116,12 @@ app.on(["GET", "POST"], "/v1/balance/one", async (c) => {
             ? 200
             : result.response.status;
 
-    return c.json(envelope(result.instance, result.response), status as 200);
+    const response =
+        result.response.status >= 200 && result.response.status < 300
+            ? result.response
+            : { ...result.response, body: redactBody(result.response.body, c.env) };
+
+    return c.json(envelope(result.instance, response), status as 200);
 });
 
 app.notFound((c) =>

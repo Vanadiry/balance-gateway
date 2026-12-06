@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { authorize, type AccessGrant } from "./gateway-auth";
+import { collectResults } from "./batch";
 import { findInstance, getConfig, listInstances } from "./config";
 import { envelope } from "./envelope";
 import { GatewayError } from "./errors";
@@ -43,6 +44,44 @@ app.get("/v1/instances", (c) => {
             endpoint: endpointHint(instance),
         }));
     return c.json({ ok: true, data });
+});
+
+app.post("/v1/balance", async (c) => {
+    const grant = c.get("grant");
+    const config = getConfig();
+    const body = (await c.req.json().catch(() => ({}))) as {
+        targets?: unknown;
+        refresh?: unknown;
+    };
+    const targets = Array.isArray(body.targets)
+        ? body.targets.filter((value): value is string => typeof value === "string")
+        : undefined;
+
+    const instances =
+        targets && targets.length > 0
+            ? targets.map((id) => findInstance(id, config))
+            : listInstances(config);
+
+    const forbidden = instances.find((instance) => !visible(instance, grant));
+    if (forbidden) {
+        throw new GatewayError(
+            "FORBIDDEN",
+            `Token cannot access instance: ${forbidden.id}`,
+            403,
+        );
+    }
+
+    const results = await Promise.all(
+        instances.map((instance) =>
+            queryInstance(instance, {
+                refresh: body.refresh === true,
+                env: c.env,
+            }),
+        ),
+    );
+
+    const { data, errors } = collectResults(results);
+    return c.json({ ok: true, requestId: crypto.randomUUID(), data, errors });
 });
 
 app.post("/v1/balance/one", async (c) => {

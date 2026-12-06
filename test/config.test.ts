@@ -26,6 +26,38 @@ describe("config parsing", () => {
         expect(instance.headers).toEqual({});
     });
 
+    it("applies rate limit defaults", () => {
+        expect(parseConfig({ instances: [] }).rateLimit).toEqual({
+            enabled: true,
+            limit: 10,
+            windowSeconds: 60,
+        });
+    });
+
+    it("reads a custom rate limit", () => {
+        expect(
+            parseConfig({
+                rateLimit: { enabled: false, limit: 3, windowSeconds: 30 },
+                instances: [],
+            }).rateLimit,
+        ).toEqual({ enabled: false, limit: 3, windowSeconds: 30 });
+    });
+
+    it("rejects an invalid rate limit", () => {
+        expect(() =>
+            parseConfig({ rateLimit: { limit: 0 }, instances: [] }),
+        ).toThrow(/rateLimit.limit/);
+        expect(() =>
+            parseConfig({ rateLimit: { windowSeconds: 0 }, instances: [] }),
+        ).toThrow(/rateLimit.windowSeconds/);
+        expect(() =>
+            parseConfig({ rateLimit: { enabled: "yes" }, instances: [] }),
+        ).toThrow(/rateLimit.enabled/);
+        expect(() => parseConfig({ rateLimit: "x", instances: [] })).toThrow(
+            /rateLimit is not an object/,
+        );
+    });
+
     it("rejects duplicate ids", () => {
         expect(() =>
             parseConfig({ instances: [valid.instances[0], valid.instances[0]] }),

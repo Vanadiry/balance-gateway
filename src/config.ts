@@ -2,7 +2,7 @@
 import rawConfig from "../config.json";
 import { findAuthScheme } from "./auth/index";
 import { GatewayError } from "./errors";
-import type { AuthConfig, GatewayConfig, InstanceConfig } from "./types";
+import type { AuthConfig, GatewayConfig, InstanceConfig, RateLimitConfig } from "./types";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const PRIVATE_HOSTS = [
@@ -147,12 +147,49 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
     };
 }
 
+function parseRateLimit(value: unknown): RateLimitConfig {
+    if (value === undefined) {
+        return { enabled: true, limit: 10, windowSeconds: 60 };
+    }
+    if (!isRecord(value)) throw new Error("rateLimit is not an object");
+
+    const enabled = value.enabled ?? true;
+    if (typeof enabled !== "boolean") {
+        throw new Error("rateLimit.enabled is not a boolean");
+    }
+
+    const limit = value.limit ?? 10;
+    if (
+        typeof limit !== "number" ||
+        !Number.isInteger(limit) ||
+        limit < 1 ||
+        limit > 10000
+    ) {
+        throw new Error("rateLimit.limit is not an integer between 1 and 10000");
+    }
+
+    const windowSeconds = value.windowSeconds ?? 60;
+    if (
+        typeof windowSeconds !== "number" ||
+        !Number.isInteger(windowSeconds) ||
+        windowSeconds < 1 ||
+        windowSeconds > 86400
+    ) {
+        throw new Error(
+            "rateLimit.windowSeconds is not an integer between 1 and 86400",
+        );
+    }
+
+    return { enabled, limit, windowSeconds };
+}
+
 export function parseConfig(value: unknown): GatewayConfig {
     if (!isRecord(value)) throw new Error("config is not an object");
 
     const raw = value.instances;
     if (!Array.isArray(raw)) throw new Error("config.instances is not an array");
 
+    const rateLimit = parseRateLimit(value.rateLimit);
     const seen = new Set<string>();
     const instances = raw.map((item, index) => {
         const instance = parseInstance(item, index);
@@ -163,7 +200,7 @@ export function parseConfig(value: unknown): GatewayConfig {
         return instance;
     });
 
-    return { instances };
+    return { rateLimit, instances };
 }
 
 let config: GatewayConfig | null = null;

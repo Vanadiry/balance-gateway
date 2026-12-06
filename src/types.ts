@@ -1,6 +1,13 @@
+export interface RateLimitConfig {
+    enabled: boolean;
+    limit: number;
+    windowSeconds: number;
+}
+
 export interface GatewayEnv {
     GATEWAY_TOKEN?: string;
     ACCESS_TOKENS?: string;
+    RATE_LIMITER?: DurableObjectNamespace;
     [key: string]: unknown;
 }
 
@@ -24,6 +31,7 @@ export interface InstanceConfig {
 }
 
 export interface GatewayConfig {
+    rateLimit: RateLimitConfig;
     instances: InstanceConfig[];
 }
 
@@ -67,6 +75,7 @@ export type ErrorCode =
     | "CONFIG_ERROR"
     | "UPSTREAM_ERROR"
     | "TIMEOUT"
+    | "RATE_LIMITED"
     | "NOT_FOUND"
     | "INTERNAL_ERROR";
 

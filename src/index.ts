@@ -6,6 +6,7 @@ import { GatewayError } from "./errors";
 import { authorize, type AccessGrant } from "./gateway-auth";
 import { normalizeTargets } from "./params";
 import { queryInstance } from "./query";
+import { allowRequest } from "./rate-limit";
 import { redactBody } from "./redact";
 import type { GatewayEnv, InstanceConfig } from "./types";
 
@@ -38,7 +39,19 @@ app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
 
 app.use("/v1/*", async (c, next) => {
     c.header("Cache-Control", "no-store");
-    c.set("grant", authorize(c.env, c.req.raw.headers));
+
+    const grant = authorize(c.env, c.req.raw.headers);
+    c.set("grant", grant);
+
+    const rate = await allowRequest(c.env, grant.name, getConfig().rateLimit);
+    if (!rate.allowed) {
+        c.header("Retry-After", String(rate.retryAfter > 0 ? rate.retryAfter : 1));
+        return c.json(
+            { ok: false, error: { code: "RATE_LIMITED", message: "Too many requests" } },
+            429,
+        );
+    }
+
     await next();
 });
 
@@ -146,4 +159,5 @@ app.onError((error, c) => {
     );
 });
 
+export { RateLimiter } from "./rate-limit";
 export default app;

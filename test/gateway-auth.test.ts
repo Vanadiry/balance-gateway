@@ -36,6 +36,23 @@ describe("authorize", () => {
             /Missing gateway token/,
         );
     });
+
+    it("trims whitespace around the configured token", () => {
+        const padded: GatewayEnv = { GATEWAY_TOKEN: "  gateway-token\n" };
+
+        expect(
+            authorize(
+                padded,
+                new Headers({ "X-Gateway-Token": "gateway-token" }),
+            ),
+        ).toEqual({ name: "default", allow: "*" });
+    });
+
+    it("treats a whitespace-only configured token as missing", () => {
+        expect(() =>
+            authorize({ GATEWAY_TOKEN: "   " }, new Headers({ "X-Gateway-Token": "x" })),
+        ).toThrowError(/not configured/);
+    });
 });
 
 function withAllow(allow: unknown): GatewayEnv {
@@ -96,6 +113,27 @@ describe("ACCESS_TOKENS allow", () => {
         );
         expect(() => authorize(withAllow("ark"), tokenHeaders())).toThrowError(
             /not an array/,
+        );
+    });
+
+    it("trims whitespace around token entries", () => {
+        const env: GatewayEnv = {
+            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "  t \n" }]),
+        };
+
+        expect(authorize(env, tokenHeaders())).toEqual({
+            name: "client",
+            allow: "*",
+        });
+    });
+
+    it("rejects a whitespace-only token entry", () => {
+        const env: GatewayEnv = {
+            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "   " }]),
+        };
+
+        expect(() => authorize(env, tokenHeaders())).toThrowError(
+            /token is missing/,
         );
     });
 });

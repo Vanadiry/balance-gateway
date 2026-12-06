@@ -88,12 +88,13 @@ function parseAccessTokens(raw: string): TokenGrant[] {
             throw new GatewayError("CONFIG_ERROR", `ACCESS_TOKENS[${index}] is invalid`, 503);
         }
         const item = entry as Record<string, unknown>;
-        if (typeof item.token !== "string" || item.token.length === 0) {
+        const token = typeof item.token === "string" ? item.token.trim() : "";
+        if (token.length === 0) {
             throw new GatewayError("CONFIG_ERROR", `ACCESS_TOKENS[${index}].token is missing`, 503);
         }
 
         return {
-            token: item.token,
+            token,
             name: typeof item.name === "string" ? item.name : `token-${index}`,
             allow: parseAllow(item.allow, index),
         };
@@ -119,8 +120,8 @@ export function authorize(env: GatewayEnv, headers: Headers): AccessGrant {
         throw new GatewayError("UNAUTHORIZED", "Invalid gateway token", 401);
     }
 
-    const single = env.GATEWAY_TOKEN;
-    if (typeof single !== "string" || single.length === 0) {
+    const single = typeof env.GATEWAY_TOKEN === "string" ? env.GATEWAY_TOKEN.trim() : "";
+    if (single.length === 0) {
         throw new GatewayError("CONFIG_ERROR", "GATEWAY_TOKEN is not configured", 503);
     }
     if (!safeEqual(token, single)) {

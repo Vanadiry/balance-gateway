@@ -6,7 +6,6 @@ const valid = {
         {
             id: "relay-a",
             endpoint: "https://relay.example.com/balance",
-            resultPath: "data.balance",
         },
     ],
 };
@@ -18,9 +17,9 @@ describe("config parsing", () => {
 
         expect(instance.kind).toBe("custom");
         expect(instance.method).toBe("GET");
-        expect(instance.currency).toBe("CNY");
         expect(instance.cacheTtl).toBe(60);
         expect(instance.timeoutMs).toBe(8000);
+        expect(instance.enabled).toBe(true);
     });
 
     it("rejects duplicate ids", () => {
@@ -33,7 +32,7 @@ describe("config parsing", () => {
         expect(() =>
             parseConfig({
                 instances: [
-                    { id: "a", endpoint: "http://relay.example.com", resultPath: "b" },
+                    { id: "a", endpoint: "http://relay.example.com" },
                 ],
             }),
         ).toThrow(/https/);
@@ -43,7 +42,7 @@ describe("config parsing", () => {
         expect(() =>
             parseConfig({
                 instances: [
-                    { id: "a", endpoint: "https://127.0.0.1/balance", resultPath: "b" },
+                    { id: "a", endpoint: "https://127.0.0.1/balance" },
                 ],
             }),
         ).toThrow(/private/);
@@ -53,7 +52,6 @@ describe("config parsing", () => {
                 {
                     id: "a",
                     endpoint: "http://127.0.0.1/balance",
-                    resultPath: "b",
                     allowPrivate: true,
                 },
             ],
@@ -61,7 +59,7 @@ describe("config parsing", () => {
         expect(config.instances[0]!.allowPrivate).toBe(true);
     });
 
-    it("rejects unsupported kinds and missing paths", () => {
+    it("rejects unsupported kinds", () => {
         expect(() =>
             parseConfig({
                 instances: [
@@ -69,17 +67,10 @@ describe("config parsing", () => {
                         id: "a",
                         kind: "ark",
                         endpoint: "https://relay.example.com",
-                        resultPath: "b",
                     },
                 ],
             }),
         ).toThrow(/unsupported/);
-
-        expect(() =>
-            parseConfig({
-                instances: [{ id: "a", endpoint: "https://relay.example.com" }],
-            }),
-        ).toThrow(/resultPath/);
     });
 
     it("finds instances by id", () => {

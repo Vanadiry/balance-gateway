@@ -23,3 +23,7 @@ export function getAuthScheme(name: string): AuthScheme {
     }
     return scheme;
 }
+
+export function listAuthSchemes(): string[] {
+    return Array.from(schemes.keys());
+}

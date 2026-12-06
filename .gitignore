@@ -1,6 +1,19 @@
 # Project
 .vscode/
 TODO*.md
+node_modules/
 
 # macOS Shit
 .DS_Store
+
+# Build
+.wrangler/
+dist/
+coverage/
+
+# Secrets
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.dev.vars.example

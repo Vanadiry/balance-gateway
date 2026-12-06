@@ -1,0 +1,48 @@
+{
+    "name": "balance-gateway",
+    "version": "0.1.0",
+    "private": true,
+    "description": "Multi-provider AI account balance gateway for Cloudflare Workers.",
+    "license": "AGPL-3.0-only",
+    "author": "Vanadiry",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Vanadiry/balance-gateway.git"
+    },
+    "keywords": [
+        "cloudflare-workers",
+        "balance",
+        "gateway",
+        "ark",
+        "glm"
+    ],
+    "type": "module",
+    "packageManager": "pnpm@12.26.0",
+    "devEngines": {
+        "packageManager": {
+            "name": "pnpm",
+            "version": "12.26.0",
+            "onFail": "download"
+        }
+    },
+    "engines": {
+        "node": "^20.19.0 || >=22.12.0",
+        "pnpm": ">=12"
+    },
+    "scripts": {
+        "dev": "wrangler dev",
+        "deploy": "wrangler deploy",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run",
+        "check": "pnpm typecheck && pnpm test"
+    },
+    "dependencies": {
+        "hono": "^4.13.23"
+    },
+    "devDependencies": {
+        "@cloudflare/workers-types": "^5.20261203.1",
+        "typescript": "^7.0.2",
+        "vitest": "^5.1.2",
+        "wrangler": "^4.171.0"
+    }
+}

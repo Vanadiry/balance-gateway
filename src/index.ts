@@ -1,9 +1,10 @@
 import { Hono } from "hono";
-import { authorize, type AccessGrant } from "./gateway-auth";
 import { collectResults } from "./batch";
 import { findInstance, getConfig, listInstances } from "./config";
 import { envelope } from "./envelope";
 import { GatewayError } from "./errors";
+import { authorize, type AccessGrant } from "./gateway-auth";
+import { normalizeTargets, parseRefresh } from "./params";
 import { queryInstance } from "./query";
 import type { GatewayEnv, InstanceConfig } from "./types";
 
@@ -25,9 +26,17 @@ function visible(instance: InstanceConfig, grant: AccessGrant): boolean {
     return grant.allow === "*" || grant.allow.includes(instance.id);
 }
 
+async function readBody(c: {
+    req: { method: string; json: () => Promise<unknown> };
+}): Promise<Record<string, unknown>> {
+    if (c.req.method === "GET") return {};
+    return (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+}
+
 app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
 
 app.use("/v1/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
     c.set("grant", authorize(c.env, c.req.raw.headers));
     await next();
 });
@@ -46,17 +55,15 @@ app.get("/v1/instances", (c) => {
     return c.json({ ok: true, data });
 });
 
-app.post("/v1/balance", async (c) => {
+app.on(["GET", "POST"], "/v1/balance", async (c) => {
     const grant = c.get("grant");
     const config = getConfig();
-    const body = (await c.req.json().catch(() => ({}))) as {
-        targets?: unknown;
-        refresh?: unknown;
-    };
-    const targets = Array.isArray(body.targets)
-        ? body.targets.filter((value): value is string => typeof value === "string")
-        : undefined;
+    const body = await readBody(c);
+    const rawTargets = c.req.query("targets") ?? body.targets;
+    const rawRefresh = c.req.query("refresh") ?? body.refresh;
 
+    const targets = normalizeTargets(rawTargets);
+    const refresh = parseRefresh(rawRefresh);
     const instances =
         targets && targets.length > 0
             ? targets.map((id) => findInstance(id, config))
@@ -72,24 +79,22 @@ app.post("/v1/balance", async (c) => {
     }
 
     const results = await Promise.all(
-        instances.map((instance) =>
-            queryInstance(instance, {
-                refresh: body.refresh === true,
-                env: c.env,
-            }),
-        ),
+        instances.map((instance) => queryInstance(instance, { refresh, env: c.env })),
     );
 
     const { data, errors } = collectResults(results);
     return c.json({ ok: true, requestId: crypto.randomUUID(), data, errors });
 });
 
-app.post("/v1/balance/one", async (c) => {
+app.on(["GET", "POST"], "/v1/balance/one", async (c) => {
     const grant = c.get("grant");
     const config = getConfig();
-    const body = (await c.req.json().catch(() => ({}))) as { target?: unknown };
+    const body = await readBody(c);
     const target =
-        c.req.query("target") ?? (typeof body.target === "string" ? body.target : undefined);
+        c.req.query("target") ??
+        (typeof body.target === "string" ? body.target : undefined);
+    const refresh = parseRefresh(c.req.query("refresh") ?? body.refresh);
+
     if (!target) {
         throw new GatewayError("BAD_REQUEST", "Missing target", 400);
     }
@@ -103,10 +108,7 @@ app.post("/v1/balance/one", async (c) => {
         );
     }
 
-    const result = await queryInstance(instance, {
-        refresh: c.req.query("refresh") === "1",
-        env: c.env,
-    });
+    const result = await queryInstance(instance, { refresh, env: c.env });
     if (!result.ok) {
         throw new GatewayError(result.error.code, result.error.message, 502);
     }

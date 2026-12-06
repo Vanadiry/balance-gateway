@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeEqual } from "../src/auth";
+import { safeEqual } from "../src/gateway-auth";
 
 describe("safeEqual", () => {
     it("compares strings without early exit", () => {

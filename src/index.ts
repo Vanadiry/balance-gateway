@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import { authorize, type AccessGrant } from "./auth";
+import { authorize, type AccessGrant } from "./gateway-auth";
 import { findInstance, getConfig, listInstances } from "./config";
+import { envelope } from "./envelope";
 import { GatewayError } from "./errors";
 import { queryInstance } from "./query";
 import type { GatewayEnv, InstanceConfig } from "./types";
@@ -71,10 +72,12 @@ app.post("/v1/balance/one", async (c) => {
         throw new GatewayError(result.error.code, result.error.message, 502);
     }
 
-    return new Response(result.response.body, {
-        status: result.response.status,
-        headers: { "content-type": result.response.contentType },
-    });
+    const status =
+        result.response.status === 204 || result.response.status === 304
+            ? 200
+            : result.response.status;
+
+    return c.json(envelope(result.instance, result.response), status as 200);
 });
 
 app.notFound((c) =>

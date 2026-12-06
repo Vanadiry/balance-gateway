@@ -57,4 +57,11 @@ describe("resolveTargets", () => {
         expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
         expect(result.errors).toEqual({});
     });
+
+    it("keeps a __proto__ target as an own error key", () => {
+        const result = resolveTargets(["__proto__"], config, grant, env);
+
+        expect(Object.keys(result.errors)).toEqual(["__proto__"]);
+        expect(JSON.parse(JSON.stringify(result.errors))).toHaveProperty("__proto__");
+    });
 });

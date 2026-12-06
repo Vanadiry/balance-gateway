@@ -2,6 +2,7 @@
 import rawConfig from "../config.json";
 import { findAuthScheme } from "./auth/index";
 import { GatewayError } from "./errors";
+import { ID_PATTERN } from "./ids";
 import type {
     AuthConfig,
     GatewayConfig,
@@ -10,7 +11,6 @@ import type {
     RateLimitConfig,
 } from "./types";
 
-const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const PRIVATE_HOSTS = [
     /^localhost$/i,
     /^127\./,

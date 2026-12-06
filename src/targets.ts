@@ -16,7 +16,7 @@ export function resolveTargets(
     env: GatewayEnv,
 ): { instances: InstanceConfig[]; errors: Record<string, BatchError> } {
     const instances: InstanceConfig[] = [];
-    const errors: Record<string, BatchError> = {};
+    const errors: Record<string, BatchError> = Object.create(null);
 
     for (const id of ids) {
         try {

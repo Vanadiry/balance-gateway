@@ -13,8 +13,8 @@ export interface BatchResult {
 }
 
 export function collectResults(results: QueryResult[]): BatchResult {
-    const data: Record<string, unknown> = {};
-    const errors: Record<string, BatchError> = {};
+    const data: Record<string, unknown> = Object.create(null);
+    const errors: Record<string, BatchError> = Object.create(null);
 
     for (const result of results) {
         if (!result.ok) {

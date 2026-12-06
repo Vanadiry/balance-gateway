@@ -3,6 +3,8 @@
 多平台账号余额查询服务，在 Cloudflare Workers 部署。  
 若要使用，你需要自行部署。
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Vanadiry/balance-gateway)
+
 ## 功能
 
 - 批量与单实例查询

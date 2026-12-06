@@ -7,6 +7,7 @@ export interface RateLimitConfig {
 export interface GatewayEnv {
     GATEWAY_TOKEN?: string;
     ACCESS_TOKENS?: string;
+    CONFIG?: string;
     RATE_LIMITER?: DurableObjectNamespace;
     [key: string]: unknown;
 }

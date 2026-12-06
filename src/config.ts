@@ -2,7 +2,13 @@
 import rawConfig from "../config.json";
 import { findAuthScheme } from "./auth/index";
 import { GatewayError } from "./errors";
-import type { AuthConfig, GatewayConfig, InstanceConfig, RateLimitConfig } from "./types";
+import type {
+    AuthConfig,
+    GatewayConfig,
+    GatewayEnv,
+    InstanceConfig,
+    RateLimitConfig,
+} from "./types";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const PRIVATE_HOSTS = [
@@ -203,21 +209,50 @@ export function parseConfig(value: unknown): GatewayConfig {
     return { rateLimit, instances };
 }
 
-let config: GatewayConfig | null = null;
-let configError: string | null = null;
+let bundledConfig: GatewayConfig | null = null;
+let bundledError: string | null = null;
 
 try {
-    config = parseConfig(rawConfig);
+    bundledConfig = parseConfig(rawConfig);
 } catch (error) {
-    configError = error instanceof Error ? error.message : String(error);
-    console.error(`invalid config: ${configError}`);
+    bundledError = error instanceof Error ? error.message : String(error);
+    console.error(`invalid config: ${bundledError}`);
 }
 
-export function getConfig(): GatewayConfig {
-    if (!config) {
-        throw new GatewayError("CONFIG_ERROR", configError ?? "Invalid config", 503);
+let overrideRaw: string | null = null;
+let overrideConfig: GatewayConfig | null = null;
+let overrideError: string | null = null;
+
+function parseOverride(raw: string): GatewayConfig {
+    if (overrideRaw === raw) {
+        if (overrideConfig) return overrideConfig;
+        throw new GatewayError("CONFIG_ERROR", overrideError ?? "Invalid CONFIG", 503);
     }
-    return config;
+
+    try {
+        const parsed = parseConfig(JSON.parse(raw) as unknown);
+        overrideRaw = raw;
+        overrideConfig = parsed;
+        overrideError = null;
+        return parsed;
+    } catch (error) {
+        overrideRaw = raw;
+        overrideConfig = null;
+        overrideError = error instanceof Error ? error.message : String(error);
+        throw new GatewayError("CONFIG_ERROR", overrideError, 503);
+    }
+}
+
+export function getConfig(env?: GatewayEnv): GatewayConfig {
+    const raw = env?.CONFIG;
+    if (typeof raw === "string" && raw.trim().length > 0) {
+        return parseOverride(raw);
+    }
+
+    if (!bundledConfig) {
+        throw new GatewayError("CONFIG_ERROR", bundledError ?? "Invalid config", 503);
+    }
+    return bundledConfig;
 }
 
 export function listInstances(source: GatewayConfig = getConfig()): InstanceConfig[] {

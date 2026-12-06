@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findInstance, getConfig, parseConfig } from "../src/config";
+import { GatewayError } from "../src/errors";
 
 const valid = {
     instances: [
@@ -60,6 +61,26 @@ describe("config parsing", () => {
 
     it("loads the repository config", () => {
         expect(() => getConfig()).not.toThrow();
+    });
+
+    it("reads config from CONFIG env", () => {
+        const config = getConfig({
+            CONFIG: JSON.stringify({
+                instances: [
+                    {
+                        id: "relay",
+                        endpoint: "https://relay.example.com/balance",
+                        auth: { scheme: "bearer", token: "{{TOKEN}}" },
+                    },
+                ],
+            }),
+        });
+
+        expect(config.instances[0]!.id).toBe("relay");
+    });
+
+    it("rejects an invalid CONFIG env", () => {
+        expect(() => getConfig({ CONFIG: "{" })).toThrowError(GatewayError);
     });
 
     it("rejects duplicate ids", () => {

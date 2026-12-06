@@ -6,6 +6,10 @@
     "required": ["instances"],
     "properties": {
         "$schema": { "type": "string" },
+        "$comment": {
+            "type": "string",
+            "description": "配置说明，不影响运行。"
+        },
         "rateLimit": {
             "type": "object",
             "additionalProperties": false,

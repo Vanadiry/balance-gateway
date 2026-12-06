@@ -17,6 +17,13 @@
         "glm"
     ],
     "type": "module",
+    "cloudflare": {
+        "bindings": {
+            "GATEWAY_TOKEN": {
+                "description": "客户端访问网关的令牌，用 openssl rand -hex 32 或 uuidgen 生成。"
+            }
+        }
+    },
     "packageManager": "pnpm@12.26.0",
     "devEngines": {
         "packageManager": {

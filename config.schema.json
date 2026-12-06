@@ -56,7 +56,12 @@
                         "required": ["scheme"],
                         "properties": {
                             "scheme": {
-                                "enum": ["static-headers", "bearer", "rpc-hmac-sha1"],
+                                "enum": [
+                                    "static-headers",
+                                    "bearer",
+                                    "rpc-hmac-sha1",
+                                    "hmac-sha256-sigv4"
+                                ],
                                 "description": "认证方案"
                             },
                             "headers": {
@@ -78,11 +83,11 @@
                             },
                             "accessKey": {
                                 "type": "string",
-                                "description": "rpc-hmac-sha1 方案的 AccessKeyId，可用 {{SECRET_NAME}}。"
+                                "description": "签名方案的 AccessKeyId，可用 {{SECRET_NAME}}。"
                             },
                             "secretKey": {
                                 "type": "string",
-                                "description": "rpc-hmac-sha1 方案的 AccessKeySecret，可用 {{SECRET_NAME}}。"
+                                "description": "签名方案的 AccessKeySecret，可用 {{SECRET_NAME}}。"
                             },
                             "format": {
                                 "type": "string",
@@ -107,6 +112,35 @@
                             "formatParam": {
                                 "type": "string",
                                 "description": "Format 参数名，默认 Format。"
+                            },
+                            "region": {
+                                "type": "string",
+                                "description": "hmac-sha256-sigv4 方案的地域，例如 cn-beijing。"
+                            },
+                            "service": {
+                                "type": "string",
+                                "description": "hmac-sha256-sigv4 方案的服务名，例如 billing。"
+                            },
+                            "dateHeader": {
+                                "type": "string",
+                                "description": "日期头名称，默认 X-Date。"
+                            },
+                            "signedHeaders": {
+                                "type": "array",
+                                "items": { "type": "string" },
+                                "description": "参与签名的请求头，默认 host 和 X-Date。"
+                            },
+                            "algorithmLabel": {
+                                "type": "string",
+                                "description": "Authorization 里的算法标识，默认 HMAC-SHA256。"
+                            },
+                            "authorizationHeader": {
+                                "type": "string",
+                                "description": "签名写入的请求头，默认 Authorization。"
+                            },
+                            "scopeTerminator": {
+                                "type": "string",
+                                "description": "凭证范围的结尾，默认 request。"
                             }
                         },
                         "allOf": [
@@ -127,6 +161,14 @@
                                     "properties": { "scheme": { "const": "rpc-hmac-sha1" } }
                                 },
                                 "then": { "required": ["accessKey", "secretKey"] }
+                            },
+                            {
+                                "if": {
+                                    "properties": { "scheme": { "const": "hmac-sha256-sigv4" } }
+                                },
+                                "then": {
+                                    "required": ["accessKey", "secretKey", "region", "service"]
+                                }
                             }
                         ]
                     },

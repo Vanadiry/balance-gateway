@@ -64,4 +64,21 @@ describe("resolveTargets", () => {
         expect(Object.keys(result.errors)).toEqual(["__proto__"]);
         expect(JSON.parse(JSON.stringify(result.errors))).toHaveProperty("__proto__");
     });
+
+    it("ignores placeholders outside query, headers, body and auth", () => {
+        const scoped = parseConfig({
+            instances: [
+                {
+                    id: "ok",
+                    endpoint: "https://ok.example.com/{{NOT_SET}}",
+                    auth: { scheme: "bearer", token: "{{OK_KEY}}" },
+                },
+            ],
+        });
+
+        const result = resolveTargets(["ok"], scoped, grant, env);
+
+        expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
+        expect(result.errors).toEqual({});
+    });
 });

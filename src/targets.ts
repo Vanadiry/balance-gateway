@@ -29,7 +29,15 @@ export function resolveTargets(
                 continue;
             }
 
-            const missing = missingSecrets(instance, env);
+            const missing = missingSecrets(
+                {
+                    query: instance.query,
+                    headers: instance.headers,
+                    body: instance.body,
+                    auth: instance.auth,
+                },
+                env,
+            );
             if (missing.length > 0) {
                 errors[id] = {
                     code: "DISABLED",

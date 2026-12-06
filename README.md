@@ -5,15 +5,21 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Vanadiry/balance-gateway)
 
+请务必阅读[快速开始](docs/guide.md)，实例配置见[配置](docs/config.md)。
+
 ## 功能
 
 - 批量与单实例查询
-- 多实例配置
+- 多实例/自定义配置
+- 已支持 DeepSeek、智谱、火山引擎、阿里云
 
 ### 运作方式
 
 客户端携带网关令牌请求 Worker。  
 Worker 根据实例 ID 读取对应凭据，计算签名，向平台查询余额并统一返回。
+
+项目设计为代理请求并转发返回值，因此不止可以查询余额。  
+但我不建议做别的，防止违反一些平台的 TOC。
 
 ## 背景
 
@@ -21,3 +27,7 @@ Worker 根据实例 ID 读取对应凭据，计算签名，向平台查询余额
 比如火山方舟和阿里云需要 HMAC 签名，而我的 AI Chat 客户端只能使用 Bearer 认证。
 
 所以我做了这个。
+
+## 贡献
+
+参考[贡献指南](CONTRIBUTING.md)。

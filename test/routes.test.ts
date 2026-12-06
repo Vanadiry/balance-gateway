@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import app from "../src/index";
+import type { GatewayEnv } from "../src/types";
+
+const TOKEN = "test-token";
+
+function namespace(result: { allowed: boolean; retryAfter?: number }): DurableObjectNamespace {
+    return {
+        idFromName: (name: string) => name,
+        get: () => ({
+            fetch: async () =>
+                Response.json({
+                    allowed: result.allowed,
+                    retryAfter: result.retryAfter ?? 0,
+                }),
+        }),
+    } as unknown as DurableObjectNamespace;
+}
+
+function baseEnv(overrides: Partial<GatewayEnv> = {}): GatewayEnv {
+    return {
+        GATEWAY_TOKEN: TOKEN,
+        DEEPSEEK_KEY: "deepseek-key",
+        RATE_LIMITER: namespace({ allowed: true }),
+        ...overrides,
+    };
+}
+
+async function get(path: string, env: GatewayEnv = baseEnv()): Promise<Response> {
+    return app.request(path, { headers: { "X-Gateway-Token": TOKEN } }, env);
+}
+
+function stubUpstream(body: unknown, status = 200): void {
+    vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => Response.json(body, { status })),
+    );
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+
+beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+});
+
+describe("healthz", () => {
+    it("does not require a gateway token", async () => {
+        const response = await app.request("/healthz", {}, baseEnv());
+        const body = (await response.json()) as { ok: boolean; version: string };
+
+        expect(response.status).toBe(200);
+        expect(body.ok).toBe(true);
+        expect(body.version).toBeTruthy();
+    });
+});
+
+describe("GET /v1/balance", () => {
+    it("returns the upstream body under the instance id", async () => {
+        stubUpstream({ is_available: true, balance_infos: [] });
+
+        const response = await get("/v1/balance?target=deepseek");
+        const body = (await response.json()) as Record<string, unknown>;
+
+        expect(response.status).toBe(200);
+        expect(body.deepseek).toEqual({ is_available: true, balance_infos: [] });
+        expect(body._errors).toEqual({});
+        expect(response.headers.get("cache-control")).toBe("no-store");
+    });
+
+    it("merges query, headers and auth into one upstream call", async () => {
+        const mock = vi.fn(async () => Response.json({ ok: true }));
+        vi.stubGlobal("fetch", mock);
+
+        await get("/v1/balance?target=deepseek");
+
+        const [url, init] = mock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe("https://api.deepseek.com/user/balance");
+        expect(init.headers).toMatchObject({ Authorization: "Bearer deepseek-key" });
+    });
+
+    it("reports a missing secret as DISABLED without calling upstream", async () => {
+        const mock = vi.fn(async () => Response.json({}));
+        vi.stubGlobal("fetch", mock);
+
+        const response = await get(
+            "/v1/balance?target=glm",
+            baseEnv({ GLM_KEY: undefined }),
+        );
+        const body = (await response.json()) as {
+            _errors: Record<string, { code: string; message: string }>;
+        };
+
+        expect(response.status).toBe(200);
+        expect(body._errors.glm).toMatchObject({ code: "DISABLED" });
+        expect(body._errors.glm?.message).toContain("GLM_KEY");
+        expect(mock).not.toHaveBeenCalled();
+    });
+
+    it("forwards a non-2xx upstream body and records the status", async () => {
+        stubUpstream({ error: "nope" }, 401);
+
+        const response = await get("/v1/balance?target=deepseek");
+        const body = (await response.json()) as {
+            deepseek: unknown;
+            _errors: Record<string, { code: string; status: number }>;
+        };
+
+        expect(body.deepseek).toEqual({ error: "nope" });
+        expect(body._errors.deepseek).toMatchObject({
+            code: "UPSTREAM_ERROR",
+            status: 401,
+        });
+    });
+
+    it("puts an unknown target in _errors", async () => {
+        const response = await get("/v1/balance?target=nope");
+        const body = (await response.json()) as {
+            _errors: Record<string, { code: string }>;
+        };
+
+        expect(response.status).toBe(200);
+        expect(body._errors.nope?.code).toBe("TARGET_NOT_FOUND");
+    });
+
+    it("rejects an empty target list", async () => {
+        const response = await get("/v1/balance");
+        const body = (await response.json()) as {
+            error: { code: string };
+        };
+
+        expect(response.status).toBe(400);
+        expect(body.error.code).toBe("BAD_REQUEST");
+    });
+});
+
+describe("POST /v1/balance", () => {
+    it("accepts a target array", async () => {
+        stubUpstream({ ok: true });
+
+        const response = await app.request(
+            "/v1/balance",
+            {
+                method: "POST",
+                headers: {
+                    "X-Gateway-Token": TOKEN,
+                    "content-type": "application/json",
+                },
+                body: JSON.stringify({ target: ["deepseek"] }),
+            },
+            baseEnv(),
+        );
+        const body = (await response.json()) as Record<string, unknown>;
+
+        expect(response.status).toBe(200);
+        expect(body.deepseek).toEqual({ ok: true });
+    });
+
+    it("rejects a string target", async () => {
+        const response = await app.request(
+            "/v1/balance",
+            {
+                method: "POST",
+                headers: {
+                    "X-Gateway-Token": TOKEN,
+                    "content-type": "application/json",
+                },
+                body: JSON.stringify({ target: "deepseek" }),
+            },
+            baseEnv(),
+        );
+        const body = (await response.json()) as { error: { code: string } };
+
+        expect(response.status).toBe(400);
+        expect(body.error.code).toBe("BAD_REQUEST");
+    });
+});
+
+describe("gateway auth", () => {
+    it("rejects a missing token", async () => {
+        const response = await app.request("/v1/balance?target=deepseek", {}, baseEnv());
+        const body = (await response.json()) as { error: { code: string } };
+
+        expect(response.status).toBe(401);
+        expect(body.error.code).toBe("UNAUTHORIZED");
+    });
+
+    it("rejects a wrong token", async () => {
+        const response = await app.request(
+            "/v1/balance?target=deepseek",
+            { headers: { "X-Gateway-Token": "wrong" } },
+            baseEnv(),
+        );
+
+        expect(response.status).toBe(401);
+    });
+
+    it("fails closed when no token is configured", async () => {
+        const response = await app.request(
+            "/v1/balance?target=deepseek",
+            { headers: { "X-Gateway-Token": TOKEN } },
+            baseEnv({ GATEWAY_TOKEN: undefined }),
+        );
+        const body = (await response.json()) as { error: { code: string } };
+
+        expect(response.status).toBe(503);
+        expect(body.error.code).toBe("CONFIG_ERROR");
+    });
+});
+
+describe("rate limiting", () => {
+    it("returns 429 with Retry-After when blocked", async () => {
+        const response = await get(
+            "/v1/balance?target=deepseek",
+            baseEnv({ RATE_LIMITER: namespace({ allowed: false, retryAfter: 7 }) }),
+        );
+        const body = (await response.json()) as { error: { code: string } };
+
+        expect(response.status).toBe(429);
+        expect(body.error.code).toBe("RATE_LIMITED");
+        expect(response.headers.get("retry-after")).toBe("7");
+    });
+
+    it("allows the request when the binding is missing", async () => {
+        stubUpstream({ ok: true });
+
+        const response = await get(
+            "/v1/balance?target=deepseek",
+            baseEnv({ RATE_LIMITER: undefined }),
+        );
+
+        expect(response.status).toBe(200);
+        expect(console.warn).toHaveBeenCalled();
+    });
+});
+
+describe("unknown routes", () => {
+    it("returns a JSON 404", async () => {
+        const response = await app.request("/nope", {}, baseEnv());
+        const body = (await response.json()) as { error: { code: string } };
+
+        expect(response.status).toBe(404);
+        expect(body.error.code).toBe("NOT_FOUND");
+    });
+});

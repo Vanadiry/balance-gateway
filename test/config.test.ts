@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findInstance, parseConfig } from "../src/config";
+import { findInstance, getConfig, parseConfig } from "../src/config";
 
 const valid = {
     instances: [
@@ -56,6 +56,10 @@ describe("config parsing", () => {
         expect(() => parseConfig({ rateLimit: "x", instances: [] })).toThrow(
             /rateLimit is not an object/,
         );
+    });
+
+    it("loads the repository config", () => {
+        expect(() => getConfig()).not.toThrow();
     });
 
     it("rejects duplicate ids", () => {

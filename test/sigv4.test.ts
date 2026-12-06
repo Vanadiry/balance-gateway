@@ -1,3 +1,4 @@
+// secret-scan: allow-file
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     canonicalQuery,

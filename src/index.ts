@@ -151,7 +151,7 @@ app.onError((error, c) => {
 
     console.error(
         "unhandled error:",
-        error instanceof Error ? error.message : String(error),
+        redactBody(error instanceof Error ? error.message : String(error), c.env),
     );
     return c.json(
         { ok: false, error: { code: "INTERNAL_ERROR", message: "Internal error" } },

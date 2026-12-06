@@ -1,3 +1,4 @@
+// secret-scan: allow-file
 import { describe, expect, it } from "vitest";
 import { redactBody } from "../src/redact";
 import type { GatewayEnv } from "../src/types";

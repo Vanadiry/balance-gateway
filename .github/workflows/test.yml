@@ -23,6 +23,7 @@ jobs:
           runtime: node@26.13.1
           install: false
           cache: true
+      - run: node scripts/check-secrets.mjs
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 

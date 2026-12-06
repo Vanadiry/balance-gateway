@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { execute } from "../src/execute";
+import { MAX_RESPONSE_BYTES } from "../src/http";
 import type { GatewayEnv, InstanceConfig } from "../src/types";
 
 const instance: InstanceConfig = {
@@ -103,5 +104,41 @@ describe("execute", () => {
         expect(init.method).toBe("POST");
         expect(init.body).toBe('{"token":"tkn"}');
         expect(init.headers).toMatchObject({ "content-type": "application/json" });
+    });
+
+    it("accepts a response at the size limit", async () => {
+        stubFetch("x".repeat(MAX_RESPONSE_BYTES));
+
+        const result = await execute(instance, env);
+
+        expect(result.body).toHaveLength(MAX_RESPONSE_BYTES);
+    });
+
+    it("stops reading a response that exceeds the size limit", async () => {
+        stubFetch("x".repeat(MAX_RESPONSE_BYTES + 1));
+
+        await expect(execute(instance, env)).rejects.toMatchObject({
+            code: "UPSTREAM_ERROR",
+            message: "Upstream response is too large",
+        });
+    });
+
+    it("rejects early when content-length exceeds the limit", async () => {
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(
+                async () =>
+                    new Response("small", {
+                        headers: {
+                            "content-type": "application/json",
+                            "content-length": String(MAX_RESPONSE_BYTES + 1),
+                        },
+                    }),
+            ),
+        );
+
+        await expect(execute(instance, env)).rejects.toMatchObject({
+            code: "UPSTREAM_ERROR",
+        });
     });
 });

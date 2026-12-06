@@ -1,4 +1,5 @@
 import { GatewayError } from "./errors";
+import { ID_PATTERN } from "./ids";
 import type { GatewayEnv } from "./types";
 
 export interface AccessGrant {
@@ -31,6 +32,46 @@ function readToken(headers: Headers): string | undefined {
     return match?.[1]?.trim();
 }
 
+// 未写 allow 时默认放行全部；写了就必须是 "*" 或非空的实例 ID 数组
+function parseAllow(value: unknown, index: number): string[] | "*" {
+    if (value === undefined) return "*";
+    if (value === "*") return "*";
+
+    if (!Array.isArray(value)) {
+        throw new GatewayError(
+            "CONFIG_ERROR",
+            `ACCESS_TOKENS[${index}].allow is not an array`,
+            503,
+        );
+    }
+    if (value.length === 0) {
+        throw new GatewayError(
+            "CONFIG_ERROR",
+            `ACCESS_TOKENS[${index}].allow must not be empty`,
+            503,
+        );
+    }
+    if (value.includes("*")) return "*";
+
+    return value.map((item) => {
+        if (typeof item !== "string") {
+            throw new GatewayError(
+                "CONFIG_ERROR",
+                `ACCESS_TOKENS[${index}].allow must contain strings`,
+                503,
+            );
+        }
+        if (!ID_PATTERN.test(item)) {
+            throw new GatewayError(
+                "CONFIG_ERROR",
+                `ACCESS_TOKENS[${index}].allow contains an invalid id`,
+                503,
+            );
+        }
+        return item;
+    });
+}
+
 function parseAccessTokens(raw: string): TokenGrant[] {
     let parsed: unknown;
     try {
@@ -51,14 +92,10 @@ function parseAccessTokens(raw: string): TokenGrant[] {
             throw new GatewayError("CONFIG_ERROR", `ACCESS_TOKENS[${index}].token is missing`, 503);
         }
 
-        const allow = item.allow;
         return {
             token: item.token,
             name: typeof item.name === "string" ? item.name : `token-${index}`,
-            allow:
-                Array.isArray(allow) && allow.length > 0
-                    ? allow.filter((value): value is string => typeof value === "string")
-                    : "*",
+            allow: parseAllow(item.allow, index),
         };
     });
 }

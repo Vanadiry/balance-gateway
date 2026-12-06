@@ -37,3 +37,65 @@ describe("authorize", () => {
         );
     });
 });
+
+function withAllow(allow: unknown): GatewayEnv {
+    return {
+        ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t", allow }]),
+    };
+}
+
+function tokenHeaders(): Headers {
+    return new Headers({ "X-Gateway-Token": "t" });
+}
+
+describe("ACCESS_TOKENS allow", () => {
+    it("keeps an explicit instance list", () => {
+        expect(authorize(withAllow(["ark", "ali"]), tokenHeaders())).toEqual({
+            name: "client",
+            allow: ["ark", "ali"],
+        });
+    });
+
+    it("treats a star string as everything", () => {
+        expect(authorize(withAllow("*"), tokenHeaders())).toEqual({
+            name: "client",
+            allow: "*",
+        });
+    });
+
+    it("treats a star inside the list as everything", () => {
+        expect(authorize(withAllow(["*"]), tokenHeaders())).toEqual({
+            name: "client",
+            allow: "*",
+        });
+    });
+
+    it("defaults to everything when allow is omitted", () => {
+        const env: GatewayEnv = {
+            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t" }]),
+        };
+
+        expect(authorize(env, tokenHeaders())).toEqual({
+            name: "client",
+            allow: "*",
+        });
+    });
+
+    it("rejects an empty allow list instead of allowing everything", () => {
+        expect(() => authorize(withAllow([]), tokenHeaders())).toThrowError(
+            /allow must not be empty/,
+        );
+    });
+
+    it("rejects non-string and unknown entries", () => {
+        expect(() => authorize(withAllow([1]), tokenHeaders())).toThrowError(
+            /must contain strings/,
+        );
+        expect(() => authorize(withAllow(["Ark"]), tokenHeaders())).toThrowError(
+            /invalid id/,
+        );
+        expect(() => authorize(withAllow("ark"), tokenHeaders())).toThrowError(
+            /not an array/,
+        );
+    });
+});

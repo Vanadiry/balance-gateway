@@ -37,7 +37,6 @@ app.get("/v1/instances", (c) => {
         .filter((instance) => visible(instance, grant))
         .map((instance) => ({
             id: instance.id,
-            kind: instance.kind,
             label: instance.label ?? instance.id,
             enabled: instance.enabled,
             endpoint: endpointHint(instance),

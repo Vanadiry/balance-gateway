@@ -1,6 +1,6 @@
-import { adapters } from "./adapters/index";
 import { withCache } from "./cache";
 import { GatewayError } from "./errors";
+import { execute } from "./execute";
 import type {
     ErrorCode,
     GatewayEnv,
@@ -32,23 +32,12 @@ export async function queryInstance(
         const { value, cached } = await withCache<RawResponse>(
             `balance:${instance.id}`,
             ttl,
-            async () => {
-                const adapter = adapters[instance.kind];
-                if (!adapter) {
-                    throw new GatewayError(
-                        "CONFIG_ERROR",
-                        `kind ${instance.kind} is not implemented yet`,
-                        503,
-                    );
-                }
-                return adapter(instance, { env: options.env });
-            },
+            async () => execute(instance, options.env),
             (response) => response.status >= 200 && response.status < 300,
         );
 
         return {
             instance: instance.id,
-            kind: instance.kind,
             label,
             ok: true,
             response: value,
@@ -58,7 +47,6 @@ export async function queryInstance(
     } catch (error) {
         return {
             instance: instance.id,
-            kind: instance.kind,
             label,
             ok: false,
             error: normalizeError(error),

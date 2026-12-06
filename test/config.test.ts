@@ -6,6 +6,10 @@ const valid = {
         {
             id: "relay-a",
             endpoint: "https://relay.example.com/balance",
+            auth: {
+                scheme: "static-headers",
+                headers: { Authorization: "Bearer {{TOKEN}}" },
+            },
         },
     ],
 };
@@ -15,11 +19,12 @@ describe("config parsing", () => {
         const config = parseConfig(valid);
         const instance = config.instances[0]!;
 
-        expect(instance.kind).toBe("custom");
         expect(instance.method).toBe("GET");
         expect(instance.cacheTtl).toBe(60);
         expect(instance.timeoutMs).toBe(8000);
         expect(instance.enabled).toBe(true);
+        expect(instance.query).toEqual({});
+        expect(instance.headers).toEqual({});
     });
 
     it("rejects duplicate ids", () => {
@@ -32,7 +37,11 @@ describe("config parsing", () => {
         expect(() =>
             parseConfig({
                 instances: [
-                    { id: "a", endpoint: "http://relay.example.com" },
+                    {
+                        id: "a",
+                        endpoint: "http://relay.example.com",
+                        auth: valid.instances[0]!.auth,
+                    },
                 ],
             }),
         ).toThrow(/https/);
@@ -42,7 +51,11 @@ describe("config parsing", () => {
         expect(() =>
             parseConfig({
                 instances: [
-                    { id: "a", endpoint: "https://127.0.0.1/balance" },
+                    {
+                        id: "a",
+                        endpoint: "https://127.0.0.1/balance",
+                        auth: valid.instances[0]!.auth,
+                    },
                 ],
             }),
         ).toThrow(/private/);
@@ -52,6 +65,7 @@ describe("config parsing", () => {
                 {
                     id: "a",
                     endpoint: "http://127.0.0.1/balance",
+                    auth: valid.instances[0]!.auth,
                     allowPrivate: true,
                 },
             ],
@@ -59,18 +73,40 @@ describe("config parsing", () => {
         expect(config.instances[0]!.allowPrivate).toBe(true);
     });
 
-    it("rejects unsupported kinds", () => {
+    it("rejects unknown auth schemes", () => {
         expect(() =>
             parseConfig({
                 instances: [
                     {
                         id: "a",
-                        kind: "ark",
                         endpoint: "https://relay.example.com",
+                        auth: { scheme: "nope" },
                     },
                 ],
             }),
-        ).toThrow(/unsupported/);
+        ).toThrow(/unknown auth scheme/);
+    });
+
+    it("rejects invalid scheme config", () => {
+        expect(() =>
+            parseConfig({
+                instances: [
+                    {
+                        id: "a",
+                        endpoint: "https://relay.example.com",
+                        auth: { scheme: "static-headers" },
+                    },
+                ],
+            }),
+        ).toThrow(/requires headers/);
+    });
+
+    it("rejects missing auth", () => {
+        expect(() =>
+            parseConfig({
+                instances: [{ id: "a", endpoint: "https://relay.example.com" }],
+            }),
+        ).toThrow(/auth is missing/);
     });
 
     it("finds instances by id", () => {

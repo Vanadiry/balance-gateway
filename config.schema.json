@@ -11,17 +11,12 @@
             "items": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": ["id", "endpoint"],
+                "required": ["id", "endpoint", "auth"],
                 "properties": {
                     "id": {
                         "type": "string",
                         "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
                         "description": "实例 ID，客户端用它作为 target。"
-                    },
-                    "kind": {
-                        "const": "custom",
-                        "default": "custom",
-                        "description": "目前只支持 custom"
                     },
                     "label": {
                         "type": "string",
@@ -41,6 +36,11 @@
                         "enum": ["GET", "POST"],
                         "default": "GET"
                     },
+                    "query": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" },
+                        "description": "查询参数，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
+                    },
                     "headers": {
                         "type": "object",
                         "additionalProperties": { "type": "string" },
@@ -49,6 +49,28 @@
                     "body": {
                         "type": "string",
                         "description": "POST 请求体，可用 {{SECRET_NAME}}。"
+                    },
+                    "auth": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["scheme"],
+                        "properties": {
+                            "scheme": {
+                                "enum": ["static-headers"],
+                                "description": "认证方案"
+                            },
+                            "headers": {
+                                "type": "object",
+                                "additionalProperties": { "type": "string" },
+                                "description": "static-headers 方案附加的请求头，值里可用 {{SECRET_NAME}}。"
+                            }
+                        },
+                        "if": {
+                            "properties": { "scheme": { "const": "static-headers" } }
+                        },
+                        "then": {
+                            "required": ["headers"]
+                        }
                     },
                     "cacheTtl": {
                         "type": "number",

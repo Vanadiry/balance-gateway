@@ -1,20 +1,24 @@
-export type InstanceKind = "custom";
-
 export interface GatewayEnv {
     GATEWAY_TOKEN?: string;
     ACCESS_TOKENS?: string;
     [key: string]: unknown;
 }
 
+export interface AuthConfig {
+    scheme: string;
+    [key: string]: unknown;
+}
+
 export interface InstanceConfig {
     id: string;
-    kind: InstanceKind;
     label?: string;
     enabled: boolean;
     endpoint: string;
     method: "GET" | "POST";
+    query: Record<string, string>;
     headers: Record<string, string>;
     body?: string;
+    auth: AuthConfig;
     cacheTtl: number;
     timeoutMs: number;
     allowPrivate: boolean;
@@ -24,16 +28,36 @@ export interface GatewayConfig {
     instances: InstanceConfig[];
 }
 
+export interface PreparedRequest {
+    method: "GET" | "POST";
+    url: URL;
+    headers: Record<string, string>;
+    body?: string;
+}
+
+export interface AuthResult {
+    headers?: Record<string, string>;
+    query?: Record<string, string>;
+}
+
+export interface AuthContext {
+    request: PreparedRequest;
+    config: AuthConfig;
+    env: GatewayEnv;
+    now: Date;
+}
+
+export interface AuthScheme {
+    name: string;
+    validate(config: AuthConfig): void;
+    sign(context: AuthContext): Promise<AuthResult>;
+}
+
 export interface RawResponse {
     status: number;
     contentType: string;
     body: string;
 }
-
-export type Adapter = (
-    instance: InstanceConfig,
-    options: { env: GatewayEnv },
-) => Promise<RawResponse>;
 
 export type ErrorCode =
     | "UNAUTHORIZED"
@@ -49,7 +73,6 @@ export type ErrorCode =
 
 export interface QuerySuccess {
     instance: string;
-    kind: InstanceKind;
     label: string;
     ok: true;
     response: RawResponse;
@@ -59,7 +82,6 @@ export interface QuerySuccess {
 
 export interface QueryFailure {
     instance: string;
-    kind: InstanceKind;
     label: string;
     ok: false;
     error: { code: ErrorCode; message: string };

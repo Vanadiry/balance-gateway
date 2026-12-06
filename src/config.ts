@@ -1,7 +1,8 @@
 // YAML 解析需要额外依赖，配置使用 JSON
 import rawConfig from "../config.json";
+import { findAuthScheme } from "./auth/index";
 import { GatewayError } from "./errors";
-import type { GatewayConfig, InstanceConfig } from "./types";
+import type { AuthConfig, GatewayConfig, InstanceConfig } from "./types";
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const PRIVATE_HOSTS = [
@@ -76,17 +77,36 @@ function validateEndpoint(raw: string, allowPrivate: boolean, index: number): vo
     }
 }
 
+function parseAuth(value: unknown, index: number): AuthConfig {
+    if (!isRecord(value)) fail(index, "auth is missing");
+
+    const scheme = value.scheme;
+    if (typeof scheme !== "string" || scheme.length === 0) {
+        fail(index, "auth.scheme is missing");
+    }
+
+    const handler = findAuthScheme(scheme);
+    if (!handler) {
+        fail(index, `unknown auth scheme ${scheme}`);
+    }
+
+    const config = { ...value, scheme } as AuthConfig;
+    try {
+        handler.validate(config);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        fail(index, `auth: ${message}`);
+    }
+
+    return config;
+}
+
 function parseInstance(value: unknown, index: number): InstanceConfig {
     if (!isRecord(value)) fail(index, "not an object");
 
     const id = value.id;
     if (typeof id !== "string" || !ID_PATTERN.test(id)) {
         fail(index, "id does not match [a-z0-9][a-z0-9-]*");
-    }
-
-    const kind = value.kind ?? "custom";
-    if (kind !== "custom") {
-        fail(index, `unsupported kind ${String(kind)}`);
     }
 
     const endpoint = value.endpoint;
@@ -114,13 +134,14 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
 
     return {
         id,
-        kind: "custom",
         label,
         enabled: value.enabled !== false,
         endpoint,
         method,
+        query: parseStringMap(value.query, index, "query"),
         headers: parseStringMap(value.headers, index, "headers"),
         body,
+        auth: parseAuth(value.auth, index),
         cacheTtl: parseNumber(value.cacheTtl, 60, index, "cacheTtl", 0),
         timeoutMs: parseNumber(value.timeoutMs, 8000, index, "timeoutMs", 1),
         allowPrivate,

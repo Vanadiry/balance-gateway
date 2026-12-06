@@ -56,21 +56,41 @@
                         "required": ["scheme"],
                         "properties": {
                             "scheme": {
-                                "enum": ["static-headers"],
+                                "enum": ["static-headers", "bearer"],
                                 "description": "认证方案"
                             },
                             "headers": {
                                 "type": "object",
                                 "additionalProperties": { "type": "string" },
                                 "description": "static-headers 方案附加的请求头，值里可用 {{SECRET_NAME}}。"
+                            },
+                            "token": {
+                                "type": "string",
+                                "description": "bearer 方案的令牌，可用 {{SECRET_NAME}}。"
+                            },
+                            "header": {
+                                "type": "string",
+                                "description": "bearer 方案的请求头名，默认 Authorization。"
+                            },
+                            "prefix": {
+                                "type": "string",
+                                "description": "bearer 方案的前缀，默认 Bearer 加一个空格。"
                             }
                         },
-                        "if": {
-                            "properties": { "scheme": { "const": "static-headers" } }
-                        },
-                        "then": {
-                            "required": ["headers"]
-                        }
+                        "allOf": [
+                            {
+                                "if": {
+                                    "properties": { "scheme": { "const": "static-headers" } }
+                                },
+                                "then": { "required": ["headers"] }
+                            },
+                            {
+                                "if": {
+                                    "properties": { "scheme": { "const": "bearer" } }
+                                },
+                                "then": { "required": ["token"] }
+                            }
+                        ]
                     },
                     "cacheTtl": {
                         "type": "number",

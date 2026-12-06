@@ -9,7 +9,7 @@ import { allowRequest } from "./rate-limit";
 import { resolveTargets } from "./targets";
 import type { GatewayEnv } from "./types";
 
-export const VERSION = "0.1.0";
+export const VERSION = "1.0.0";
 
 type Variables = { grant: AccessGrant };
 

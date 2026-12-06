@@ -1,6 +1,6 @@
 {
     "name": "balance-gateway",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "private": true,
     "description": "Multi-provider AI account balance gateway for Cloudflare Workers.",
     "license": "AGPL-3.0-only",

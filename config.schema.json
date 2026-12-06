@@ -1,0 +1,88 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "balance-gateway config",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["instances"],
+    "properties": {
+        "$schema": { "type": "string" },
+        "instances": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "endpoint", "resultPath"],
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+                        "description": "实例 ID，客户端用它作为 target。"
+                    },
+                    "kind": {
+                        "const": "custom",
+                        "default": "custom",
+                        "description": "目前只支持 custom"
+                    },
+                    "label": {
+                        "type": "string",
+                        "description": "展示名"
+                    },
+                    "enabled": {
+                        "type": "boolean",
+                        "default": true,
+                        "description": "false 时保留配置但拒绝查询"
+                    },
+                    "endpoint": {
+                        "type": "string",
+                        "format": "uri",
+                        "description": "完整请求地址，必须为 https。allowPrivate 为 true 时可用 http。"
+                    },
+                    "method": {
+                        "enum": ["GET", "POST"],
+                        "default": "GET"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" },
+                        "description": "请求头，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
+                    },
+                    "body": {
+                        "type": "string",
+                        "description": "POST 请求体，可用 {{SECRET_NAME}}。"
+                    },
+                    "resultPath": {
+                        "type": "string",
+                        "minLength": 1,
+                        "description": "余额在响应 JSON 中的路径，如 data.balance、items[0].amount。"
+                    },
+                    "currency": {
+                        "type": "string",
+                        "default": "CNY",
+                        "description": "缺少 currency 字段时使用"
+                    },
+                    "fields": {
+                        "type": "object",
+                        "additionalProperties": { "type": "string" },
+                        "description": "额外字段，名称到响应路径的映射。"
+                    },
+                    "cacheTtl": {
+                        "type": "number",
+                        "minimum": 0,
+                        "default": 60,
+                        "description": "缓存秒数，0 表示不缓存。"
+                    },
+                    "timeoutMs": {
+                        "type": "number",
+                        "minimum": 1,
+                        "default": 8000
+                    },
+                    "allowPrivate": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "允许 http 和私网地址，仅用于本地调试。"
+                    }
+                }
+            }
+        }
+    }
+}

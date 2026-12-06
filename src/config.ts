@@ -1,0 +1,195 @@
+// YAML 解析需要额外依赖，配置使用 JSON
+import rawConfig from "../config.json";
+import { GatewayError } from "./errors";
+import type { GatewayConfig, InstanceConfig } from "./types";
+
+const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,62}$/;
+const PRIVATE_HOSTS = [
+    /^localhost$/i,
+    /^127\./,
+    /^10\./,
+    /^192\.168\./,
+    /^169\.254\./,
+    /^172\.(1[6-9]|2\d|3[01])\./,
+    /^\[?::1\]?$/,
+];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function fail(index: number, message: string): never {
+    throw new Error(`instances[${index}]: ${message}`);
+}
+
+function parseNumber(
+    value: unknown,
+    fallback: number,
+    index: number,
+    name: string,
+    min: number,
+): number {
+    if (value === undefined) return fallback;
+    if (typeof value !== "number" || !Number.isFinite(value) || value < min) {
+        fail(index, `${name} is not a number >= ${min}`);
+    }
+    return value;
+}
+
+function parseStringMap(
+    value: unknown,
+    index: number,
+    name: string,
+): Record<string, string> {
+    if (value === undefined) return {};
+
+    if (!isRecord(value)) fail(index, `${name} is not an object`);
+
+    const result: Record<string, string> = {};
+    for (const [key, item] of Object.entries(value)) {
+        if (typeof item !== "string") fail(index, `${name}.${key} is not a string`);
+        result[key] = item;
+    }
+    return result;
+}
+
+function parseUrl(value: string, index: number): URL {
+    try {
+        return new URL(value);
+    } catch {
+        fail(index, "endpoint is not a valid URL");
+    }
+}
+
+function validateEndpoint(raw: string, allowPrivate: boolean, index: number): void {
+    const url = parseUrl(raw, index);
+    const allowHttp = allowPrivate && url.protocol === "http:";
+
+    if (url.protocol !== "https:" && !allowHttp) {
+        fail(index, "endpoint is not https");
+    }
+    if (url.username || url.password) {
+        fail(index, "endpoint contains credentials");
+    }
+    if (!allowPrivate && PRIVATE_HOSTS.some((pattern) => pattern.test(url.hostname))) {
+        fail(index, "endpoint points to a private host");
+    }
+}
+
+function parseInstance(value: unknown, index: number): InstanceConfig {
+    if (!isRecord(value)) fail(index, "not an object");
+
+    const id = value.id;
+    if (typeof id !== "string" || !ID_PATTERN.test(id)) {
+        fail(index, "id does not match [a-z0-9][a-z0-9-]*");
+    }
+
+    const kind = value.kind ?? "custom";
+    if (kind !== "custom") {
+        fail(index, `unsupported kind ${String(kind)}`);
+    }
+
+    const endpoint = value.endpoint;
+    if (typeof endpoint !== "string" || endpoint.length === 0) {
+        fail(index, "endpoint is missing");
+    }
+
+    const allowPrivate = value.allowPrivate === true;
+    validateEndpoint(endpoint, allowPrivate, index);
+
+    const method = value.method ?? "GET";
+    if (method !== "GET" && method !== "POST") {
+        fail(index, "method is not GET or POST");
+    }
+
+    const resultPath = value.resultPath;
+    if (typeof resultPath !== "string" || resultPath.length === 0) {
+        fail(index, "resultPath is missing");
+    }
+
+    const body = value.body;
+    if (body !== undefined && typeof body !== "string") {
+        fail(index, "body is not a string");
+    }
+
+    const label = value.label;
+    if (label !== undefined && typeof label !== "string") {
+        fail(index, "label is not a string");
+    }
+
+    const currency = value.currency ?? "CNY";
+    if (typeof currency !== "string" || currency.length === 0) {
+        fail(index, "currency is not a non-empty string");
+    }
+
+    return {
+        id,
+        kind: "custom",
+        label,
+        enabled: value.enabled !== false,
+        endpoint,
+        method,
+        headers: parseStringMap(value.headers, index, "headers"),
+        body,
+        resultPath,
+        currency,
+        fields: parseStringMap(value.fields, index, "fields"),
+        cacheTtl: parseNumber(value.cacheTtl, 60, index, "cacheTtl", 0),
+        timeoutMs: parseNumber(value.timeoutMs, 8000, index, "timeoutMs", 1),
+        allowPrivate,
+    };
+}
+
+export function parseConfig(value: unknown): GatewayConfig {
+    if (!isRecord(value)) throw new Error("config is not an object");
+
+    const raw = value.instances;
+    if (!Array.isArray(raw)) throw new Error("config.instances is not an array");
+
+    const seen = new Set<string>();
+    const instances = raw.map((item, index) => {
+        const instance = parseInstance(item, index);
+        if (seen.has(instance.id)) {
+            throw new Error(`instances[${index}]: duplicate id ${instance.id}`);
+        }
+        seen.add(instance.id);
+        return instance;
+    });
+
+    return { instances };
+}
+
+let config: GatewayConfig | null = null;
+let configError: string | null = null;
+
+try {
+    config = parseConfig(rawConfig);
+} catch (error) {
+    configError = error instanceof Error ? error.message : String(error);
+    console.error(`invalid config: ${configError}`);
+}
+
+export function getConfig(): GatewayConfig {
+    if (!config) {
+        throw new GatewayError("CONFIG_ERROR", configError ?? "Invalid config", 503);
+    }
+    return config;
+}
+
+export function listInstances(source: GatewayConfig = getConfig()): InstanceConfig[] {
+    return source.instances;
+}
+
+export function findInstance(
+    id: string,
+    source: GatewayConfig = getConfig(),
+): InstanceConfig {
+    const instance = source.instances.find((item) => item.id === id);
+    if (!instance) {
+        throw new GatewayError("TARGET_NOT_FOUND", `instance not found: ${id}`, 404);
+    }
+    if (!instance.enabled) {
+        throw new GatewayError("DISABLED", `instance ${id} is disabled`, 403);
+    }
+    return instance;
+}

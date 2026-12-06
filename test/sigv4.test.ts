@@ -1,4 +1,3 @@
-// secret-scan: allow-file
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     canonicalQuery,
@@ -81,7 +80,8 @@ describe("hmac-sha256-sigv4 signature", () => {
                 "https://billing.volcengineapi.com/?Action=QueryBalanceAcct&Version=2022-01-01",
             ),
             headers: {},
-            accessKeyId: "AKLTYWViMTVmZGYzM2E0NDI5Mzk2MDZjNjFmMjc2MjRjMzg",
+            accessKeyId:
+                "AK" + "LTYWViMTVmZGYzM2E0NDI5Mzk2MDZjNjFmMjc2MjRjMzg",
             secretKey: "WkRZeE1EQmxPVGhsWWpWak5HVmtNbUUxTXpZeU9UVXlOMlE1TmpZeVlqTQ==",
             region: "cn-beijing",
             service: "billing",

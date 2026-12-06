@@ -10,6 +10,22 @@ export interface WindowResult extends RateLimitResult {
     remaining: number;
 }
 
+let missingBindingWarned = false;
+let failureWarned = false;
+
+function warnMissingBinding(): void {
+    if (missingBindingWarned) return;
+    missingBindingWarned = true;
+    console.warn("RATE_LIMITER binding is missing; rate limiting is disabled");
+}
+
+function warnFailure(reason: unknown): void {
+    if (failureWarned) return;
+    failureWarned = true;
+    const detail = reason instanceof Error ? reason.message : String(reason);
+    console.warn(`rate limiter unavailable; allowing requests: ${detail}`);
+}
+
 // 滚动窗口，保留窗口内的命中时间
 export function checkWindow(
     hits: number[],
@@ -45,7 +61,10 @@ export async function allowRequest(
     if (!config.enabled) return { allowed: true, retryAfter: 0 };
 
     const namespace = env.RATE_LIMITER;
-    if (!namespace) return { allowed: true, retryAfter: 0 };
+    if (!namespace) {
+        warnMissingBinding();
+        return { allowed: true, retryAfter: 0 };
+    }
 
     try {
         const stub = namespace.get(namespace.idFromName(key));
@@ -54,7 +73,10 @@ export async function allowRequest(
         url.searchParams.set("window", String(config.windowSeconds));
 
         const response = await stub.fetch(new Request(url.toString()));
-        if (!response.ok) return { allowed: true, retryAfter: 0 };
+        if (!response.ok) {
+            warnFailure(`durable object returned HTTP ${response.status}`);
+            return { allowed: true, retryAfter: 0 };
+        }
 
         const data = (await response.json()) as {
             allowed?: boolean;
@@ -64,7 +86,8 @@ export async function allowRequest(
             allowed: data.allowed === true,
             retryAfter: typeof data.retryAfter === "number" ? data.retryAfter : 0,
         };
-    } catch {
+    } catch (error) {
+        warnFailure(error);
         return { allowed: true, retryAfter: 0 };
     }
 }

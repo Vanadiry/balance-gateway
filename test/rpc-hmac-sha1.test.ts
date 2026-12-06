@@ -21,7 +21,6 @@ const instance: InstanceConfig = {
         accessKey: "{{ALI_AK}}",
         secretKey: "{{ALI_SK}}",
     },
-    cacheTtl: 60,
     timeoutMs: 1000,
     allowPrivate: false,
 };

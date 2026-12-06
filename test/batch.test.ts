@@ -12,7 +12,6 @@ function success(
         label: instance,
         ok: true,
         response: { status, contentType: "application/json", body },
-        cached: false,
         fetchedAt: "2026-12-06T00:00:00.000Z",
     };
 }

@@ -14,7 +14,6 @@ const instance: InstanceConfig = {
     query: {},
     headers: {},
     auth: { scheme: "bearer", token: "{{DEEPSEEK_KEY}}" },
-    cacheTtl: 60,
     timeoutMs: 1000,
     allowPrivate: false,
 };

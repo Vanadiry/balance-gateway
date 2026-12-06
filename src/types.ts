@@ -19,7 +19,6 @@ export interface InstanceConfig {
     headers: Record<string, string>;
     body?: string;
     auth: AuthConfig;
-    cacheTtl: number;
     timeoutMs: number;
     allowPrivate: boolean;
 }
@@ -76,7 +75,6 @@ export interface QuerySuccess {
     label: string;
     ok: true;
     response: RawResponse;
-    cached: boolean;
     fetchedAt: string;
 }
 

@@ -20,7 +20,6 @@ describe("config parsing", () => {
         const instance = config.instances[0]!;
 
         expect(instance.method).toBe("GET");
-        expect(instance.cacheTtl).toBe(60);
         expect(instance.timeoutMs).toBe(8000);
         expect(instance.enabled).toBe(true);
         expect(instance.query).toEqual({});

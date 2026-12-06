@@ -172,12 +172,6 @@
                             }
                         ]
                     },
-                    "cacheTtl": {
-                        "type": "number",
-                        "minimum": 0,
-                        "default": 60,
-                        "description": "缓存秒数，0 表示不缓存。"
-                    },
                     "timeoutMs": {
                         "type": "number",
                         "minimum": 1,

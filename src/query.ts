@@ -1,13 +1,6 @@
-import { withCache } from "./cache";
 import { GatewayError } from "./errors";
 import { execute } from "./execute";
-import type {
-    ErrorCode,
-    GatewayEnv,
-    InstanceConfig,
-    QueryResult,
-    RawResponse,
-} from "./types";
+import type { ErrorCode, GatewayEnv, InstanceConfig, QueryResult } from "./types";
 
 function normalizeError(error: unknown): { code: ErrorCode; message: string } {
     if (error instanceof GatewayError) {
@@ -24,24 +17,16 @@ function normalizeError(error: unknown): { code: ErrorCode; message: string } {
 
 export async function queryInstance(
     instance: InstanceConfig,
-    options: { refresh: boolean; env: GatewayEnv },
+    env: GatewayEnv,
 ): Promise<QueryResult> {
     const label = instance.label ?? instance.id;
     try {
-        const ttl = options.refresh ? 0 : instance.cacheTtl;
-        const { value, cached } = await withCache<RawResponse>(
-            `balance:${instance.id}`,
-            ttl,
-            async () => execute(instance, options.env),
-            (response) => response.status >= 200 && response.status < 300,
-        );
-
+        const response = await execute(instance, env);
         return {
             instance: instance.id,
             label,
             ok: true,
-            response: value,
-            cached,
+            response,
             fetchedAt: new Date().toISOString(),
         };
     } catch (error) {

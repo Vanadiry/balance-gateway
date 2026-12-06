@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTargets, parseRefresh, parseTargets } from "../src/params";
+import { normalizeTargets, parseTargets } from "../src/params";
 
 describe("parseTargets", () => {
     it("splits a comma-separated list", () => {
@@ -31,21 +31,5 @@ describe("normalizeTargets", () => {
     it("returns undefined for other types", () => {
         expect(normalizeTargets(123)).toBeUndefined();
         expect(normalizeTargets(undefined)).toBeUndefined();
-    });
-});
-
-describe("parseRefresh", () => {
-    it("accepts 1 and true", () => {
-        expect(parseRefresh("1")).toBe(true);
-        expect(parseRefresh("true")).toBe(true);
-        expect(parseRefresh("TRUE")).toBe(true);
-        expect(parseRefresh(true)).toBe(true);
-    });
-
-    it("rejects other values", () => {
-        expect(parseRefresh("0")).toBe(false);
-        expect(parseRefresh("false")).toBe(false);
-        expect(parseRefresh(undefined)).toBe(false);
-        expect(parseRefresh(1)).toBe(false);
     });
 });

@@ -20,9 +20,3 @@ export function normalizeTargets(value: unknown): string[] | undefined {
     if (targets.length === 0) return undefined;
     return Array.from(new Set(targets));
 }
-
-export function parseRefresh(value: unknown): boolean {
-    if (typeof value === "boolean") return value;
-    if (typeof value !== "string") return false;
-    return value === "1" || value.toLowerCase() === "true";
-}

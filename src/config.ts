@@ -142,7 +142,6 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
         headers: parseStringMap(value.headers, index, "headers"),
         body,
         auth: parseAuth(value.auth, index),
-        cacheTtl: parseNumber(value.cacheTtl, 60, index, "cacheTtl", 0),
         timeoutMs: parseNumber(value.timeoutMs, 8000, index, "timeoutMs", 1),
         allowPrivate,
     };

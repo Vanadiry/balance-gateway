@@ -4,7 +4,7 @@ import { findInstance, getConfig, listInstances } from "./config";
 import { envelope } from "./envelope";
 import { GatewayError } from "./errors";
 import { authorize, type AccessGrant } from "./gateway-auth";
-import { normalizeTargets, parseRefresh } from "./params";
+import { normalizeTargets } from "./params";
 import { queryInstance } from "./query";
 import type { GatewayEnv, InstanceConfig } from "./types";
 
@@ -60,10 +60,8 @@ app.on(["GET", "POST"], "/v1/balance", async (c) => {
     const config = getConfig();
     const body = await readBody(c);
     const rawTargets = c.req.query("targets") ?? body.targets;
-    const rawRefresh = c.req.query("refresh") ?? body.refresh;
 
     const targets = normalizeTargets(rawTargets);
-    const refresh = parseRefresh(rawRefresh);
     const instances =
         targets && targets.length > 0
             ? targets.map((id) => findInstance(id, config))
@@ -79,7 +77,7 @@ app.on(["GET", "POST"], "/v1/balance", async (c) => {
     }
 
     const results = await Promise.all(
-        instances.map((instance) => queryInstance(instance, { refresh, env: c.env })),
+        instances.map((instance) => queryInstance(instance, c.env)),
     );
 
     const { data, errors } = collectResults(results);
@@ -93,7 +91,6 @@ app.on(["GET", "POST"], "/v1/balance/one", async (c) => {
     const target =
         c.req.query("target") ??
         (typeof body.target === "string" ? body.target : undefined);
-    const refresh = parseRefresh(c.req.query("refresh") ?? body.refresh);
 
     if (!target) {
         throw new GatewayError("BAD_REQUEST", "Missing target", 400);
@@ -108,7 +105,7 @@ app.on(["GET", "POST"], "/v1/balance/one", async (c) => {
         );
     }
 
-    const result = await queryInstance(instance, { refresh, env: c.env });
+    const result = await queryInstance(instance, c.env);
     if (!result.ok) {
         throw new GatewayError(result.error.code, result.error.message, 502);
     }

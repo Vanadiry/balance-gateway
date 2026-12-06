@@ -27,7 +27,6 @@ const instance: InstanceConfig = {
         region: "cn-beijing",
         service: "billing",
     },
-    cacheTtl: 60,
     timeoutMs: 1000,
     allowPrivate: false,
 };

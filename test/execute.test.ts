@@ -13,7 +13,6 @@ const instance: InstanceConfig = {
         scheme: "static-headers",
         headers: { authorization: "Bearer {{CUSTOM_TOKEN}}" },
     },
-    cacheTtl: 60,
     timeoutMs: 1000,
     allowPrivate: false,
 };

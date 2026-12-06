@@ -102,11 +102,6 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
         fail(index, "method is not GET or POST");
     }
 
-    const resultPath = value.resultPath;
-    if (typeof resultPath !== "string" || resultPath.length === 0) {
-        fail(index, "resultPath is missing");
-    }
-
     const body = value.body;
     if (body !== undefined && typeof body !== "string") {
         fail(index, "body is not a string");
@@ -115,11 +110,6 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
     const label = value.label;
     if (label !== undefined && typeof label !== "string") {
         fail(index, "label is not a string");
-    }
-
-    const currency = value.currency ?? "CNY";
-    if (typeof currency !== "string" || currency.length === 0) {
-        fail(index, "currency is not a non-empty string");
     }
 
     return {
@@ -131,9 +121,6 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
         method,
         headers: parseStringMap(value.headers, index, "headers"),
         body,
-        resultPath,
-        currency,
-        fields: parseStringMap(value.fields, index, "fields"),
         cacheTtl: parseNumber(value.cacheTtl, 60, index, "cacheTtl", 0),
         timeoutMs: parseNumber(value.timeoutMs, 8000, index, "timeoutMs", 1),
         allowPrivate,

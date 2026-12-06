@@ -45,40 +45,6 @@ app.get("/v1/instances", (c) => {
     return c.json({ ok: true, data });
 });
 
-app.post("/v1/balance", async (c) => {
-    const grant = c.get("grant");
-    const config = getConfig();
-    const body = (await c.req.json().catch(() => ({}))) as {
-        targets?: unknown;
-        refresh?: unknown;
-    };
-    const targets = Array.isArray(body.targets)
-        ? body.targets.filter((value): value is string => typeof value === "string")
-        : undefined;
-
-    const instances =
-        targets && targets.length > 0
-            ? targets.map((id) => findInstance(id, config))
-            : listInstances(config);
-
-    const forbidden = instances.find((instance) => !visible(instance, grant));
-    if (forbidden) {
-        throw new GatewayError(
-            "FORBIDDEN",
-            `Token cannot access instance: ${forbidden.id}`,
-            403,
-        );
-    }
-
-    const data = await Promise.all(
-        instances.map((instance) =>
-            queryInstance(instance, { refresh: body.refresh === true, env: c.env }),
-        ),
-    );
-
-    return c.json({ ok: true, requestId: crypto.randomUUID(), data });
-});
-
 app.post("/v1/balance/one", async (c) => {
     const grant = c.get("grant");
     const config = getConfig();
@@ -106,18 +72,9 @@ app.post("/v1/balance/one", async (c) => {
         throw new GatewayError(result.error.code, result.error.message, 502);
     }
 
-    return c.json({
-        ok: true,
-        data: {
-            instance: result.instance,
-            kind: result.kind,
-            label: result.label,
-            balance: result.balance,
-            currency: result.currency,
-            fields: result.fields,
-            cached: result.cached,
-            fetchedAt: result.fetchedAt,
-        },
+    return new Response(result.response.body, {
+        status: result.response.status,
+        headers: { "content-type": result.response.contentType },
     });
 });
 

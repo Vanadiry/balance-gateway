@@ -1,6 +1,5 @@
 import { GatewayError } from "../errors";
-import { sendJson, type RequestSpec } from "../http";
-import { readPath } from "../path";
+import { sendRequest, type RequestSpec } from "../http";
 import type { Adapter, GatewayEnv } from "../types";
 
 const PLACEHOLDER = /\{\{([A-Za-z0-9_]+)\}\}/g;
@@ -38,30 +37,5 @@ export const customHttp: Adapter = async (instance, { env }) => {
         }
     }
 
-    const data = await sendJson(spec, instance.timeoutMs);
-    const value = readPath(data, instance.resultPath);
-    if (typeof value !== "string" && typeof value !== "number") {
-        throw new GatewayError(
-            "MAPPING_ERROR",
-            `Result path is not a string or number: ${instance.resultPath}`,
-        );
-    }
-
-    const fields: Record<string, string> = {};
-    for (const [name, path] of Object.entries(instance.fields)) {
-        try {
-            const extra = readPath(data, path);
-            if (typeof extra === "string" || typeof extra === "number") {
-                fields[name] = String(extra);
-            }
-        } catch {
-            // 可选字段缺失时忽略
-        }
-    }
-
-    return {
-        available: String(value),
-        currency: instance.currency,
-        fields,
-    };
+    return sendRequest(spec, instance.timeoutMs);
 };

@@ -15,9 +15,6 @@ export interface InstanceConfig {
     method: "GET" | "POST";
     headers: Record<string, string>;
     body?: string;
-    resultPath: string;
-    currency: string;
-    fields: Record<string, string>;
     cacheTtl: number;
     timeoutMs: number;
     allowPrivate: boolean;
@@ -27,16 +24,16 @@ export interface GatewayConfig {
     instances: InstanceConfig[];
 }
 
-export interface BalanceSnapshot {
-    available: string;
-    currency: string;
-    fields?: Record<string, string>;
+export interface RawResponse {
+    status: number;
+    contentType: string;
+    body: string;
 }
 
 export type Adapter = (
     instance: InstanceConfig,
     options: { env: GatewayEnv },
-) => Promise<BalanceSnapshot>;
+) => Promise<RawResponse>;
 
 export type ErrorCode =
     | "UNAUTHORIZED"
@@ -45,9 +42,7 @@ export type ErrorCode =
     | "DISABLED"
     | "BAD_REQUEST"
     | "CONFIG_ERROR"
-    | "AUTH_FAILED"
     | "UPSTREAM_ERROR"
-    | "MAPPING_ERROR"
     | "TIMEOUT"
     | "NOT_FOUND"
     | "INTERNAL_ERROR";
@@ -57,9 +52,7 @@ export interface QuerySuccess {
     kind: InstanceKind;
     label: string;
     ok: true;
-    balance: string;
-    currency: string;
-    fields?: Record<string, string>;
+    response: RawResponse;
     cached: boolean;
     fetchedAt: string;
 }

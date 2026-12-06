@@ -6,6 +6,7 @@ export async function withCache<T>(
     key: string,
     ttlSeconds: number,
     loader: () => Promise<T>,
+    cacheable: (value: T) => boolean = () => true,
 ): Promise<{ value: T; cached: boolean }> {
     if (ttlSeconds <= 0 || typeof caches === "undefined") {
         return { value: await loader(), cached: false };
@@ -19,6 +20,9 @@ export async function withCache<T>(
     }
 
     const value = await loader();
+    if (!cacheable(value)) {
+        return { value, cached: false };
+    }
     const response = new Response(JSON.stringify(value), {
         headers: {
             "content-type": "application/json",

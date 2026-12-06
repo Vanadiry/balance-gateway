@@ -2,11 +2,11 @@ import { adapters } from "./adapters/index";
 import { withCache } from "./cache";
 import { GatewayError } from "./errors";
 import type {
-    BalanceSnapshot,
     ErrorCode,
     GatewayEnv,
     InstanceConfig,
     QueryResult,
+    RawResponse,
 } from "./types";
 
 function normalizeError(error: unknown): { code: ErrorCode; message: string } {
@@ -29,7 +29,7 @@ export async function queryInstance(
     const label = instance.label ?? instance.id;
     try {
         const ttl = options.refresh ? 0 : instance.cacheTtl;
-        const { value, cached } = await withCache<BalanceSnapshot>(
+        const { value, cached } = await withCache<RawResponse>(
             `balance:${instance.id}`,
             ttl,
             async () => {
@@ -43,6 +43,7 @@ export async function queryInstance(
                 }
                 return adapter(instance, { env: options.env });
             },
+            (response) => response.status >= 200 && response.status < 300,
         );
 
         return {
@@ -50,9 +51,7 @@ export async function queryInstance(
             kind: instance.kind,
             label,
             ok: true,
-            balance: value.available,
-            currency: value.currency,
-            fields: value.fields,
+            response: value,
             cached,
             fetchedAt: new Date().toISOString(),
         };

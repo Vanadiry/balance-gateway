@@ -1,4 +1,5 @@
 import { GatewayError } from "./errors";
+import type { RawResponse } from "./types";
 
 export interface RequestSpec {
     url: string;
@@ -9,10 +10,10 @@ export interface RequestSpec {
 
 const MAX_RESPONSE_CHARS = 64 * 1024;
 
-export async function sendJson(
+export async function sendRequest(
     spec: RequestSpec,
     timeoutMs: number,
-): Promise<unknown> {
+): Promise<RawResponse> {
     const response = await fetch(spec.url, {
         method: spec.method,
         headers: spec.headers,
@@ -20,24 +21,14 @@ export async function sendJson(
         signal: AbortSignal.timeout(timeoutMs),
     });
 
-    if (response.status === 401 || response.status === 403) {
-        throw new GatewayError(
-            "AUTH_FAILED",
-            `Upstream rejected the credentials, HTTP ${response.status}`,
-        );
-    }
-    if (!response.ok) {
-        throw new GatewayError("UPSTREAM_ERROR", `Upstream HTTP ${response.status}`);
-    }
-
-    const text = await response.text();
-    if (text.length > MAX_RESPONSE_CHARS) {
+    const body = await response.text();
+    if (body.length > MAX_RESPONSE_CHARS) {
         throw new GatewayError("UPSTREAM_ERROR", "Upstream response is too large");
     }
 
-    try {
-        return JSON.parse(text) as unknown;
-    } catch {
-        throw new GatewayError("UPSTREAM_ERROR", "Upstream response is not valid JSON");
-    }
+    return {
+        status: response.status,
+        contentType: response.headers.get("content-type") ?? "application/json",
+        body,
+    };
 }

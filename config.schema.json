@@ -56,7 +56,7 @@
                         "required": ["scheme"],
                         "properties": {
                             "scheme": {
-                                "enum": ["static-headers", "bearer"],
+                                "enum": ["static-headers", "bearer", "rpc-hmac-sha1"],
                                 "description": "认证方案"
                             },
                             "headers": {
@@ -75,6 +75,38 @@
                             "prefix": {
                                 "type": "string",
                                 "description": "bearer 方案的前缀，默认 Bearer 加一个空格。"
+                            },
+                            "accessKey": {
+                                "type": "string",
+                                "description": "rpc-hmac-sha1 方案的 AccessKeyId，可用 {{SECRET_NAME}}。"
+                            },
+                            "secretKey": {
+                                "type": "string",
+                                "description": "rpc-hmac-sha1 方案的 AccessKeySecret，可用 {{SECRET_NAME}}。"
+                            },
+                            "format": {
+                                "type": "string",
+                                "description": "rpc-hmac-sha1 方案的 Format 参数，默认 JSON。"
+                            },
+                            "timestampParam": {
+                                "type": "string",
+                                "description": "时间戳参数名，默认 Timestamp。"
+                            },
+                            "nonceParam": {
+                                "type": "string",
+                                "description": "随机数参数名，默认 SignatureNonce。"
+                            },
+                            "signatureParam": {
+                                "type": "string",
+                                "description": "签名参数名，默认 Signature。"
+                            },
+                            "accessKeyParam": {
+                                "type": "string",
+                                "description": "AccessKeyId 参数名，默认 AccessKeyId。"
+                            },
+                            "formatParam": {
+                                "type": "string",
+                                "description": "Format 参数名，默认 Format。"
                             }
                         },
                         "allOf": [
@@ -89,6 +121,12 @@
                                     "properties": { "scheme": { "const": "bearer" } }
                                 },
                                 "then": { "required": ["token"] }
+                            },
+                            {
+                                "if": {
+                                    "properties": { "scheme": { "const": "rpc-hmac-sha1" } }
+                                },
+                                "then": { "required": ["accessKey", "secretKey"] }
                             }
                         ]
                     },

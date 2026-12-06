@@ -1,11 +1,13 @@
 import { GatewayError } from "../errors";
 import type { AuthScheme } from "../types";
 import { bearer } from "./bearer";
+import { rpcHmacSha1 } from "./rpc-hmac-sha1";
 import { staticHeaders } from "./static-headers";
 
 const schemes = new Map<string, AuthScheme>([
     [staticHeaders.name, staticHeaders],
     [bearer.name, bearer],
+    [rpcHmacSha1.name, rpcHmacSha1],
 ]);
 
 export function findAuthScheme(name: string): AuthScheme | undefined {

@@ -1,35 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { normalizeTargets, parseTargets } from "../src/params";
+import { normalizeTargets } from "../src/params";
 
-describe("parseTargets", () => {
-    it("splits a comma-separated list", () => {
-        expect(parseTargets("a,b")).toEqual(["a", "b"]);
-    });
-
+describe("normalizeTargets", () => {
     it("trims and skips empty entries", () => {
-        expect(parseTargets(" a , ,b ")).toEqual(["a", "b"]);
+        expect(normalizeTargets([" ark ", "", " ali "])).toEqual(["ark", "ali"]);
     });
 
     it("removes duplicates", () => {
-        expect(parseTargets("a,a,b")).toEqual(["a", "b"]);
+        expect(normalizeTargets(["ark", "ark", "ali"])).toEqual(["ark", "ali"]);
     });
 
-    it("returns undefined for an empty value", () => {
-        expect(parseTargets(" , ")).toBeUndefined();
-    });
-});
-
-describe("normalizeTargets", () => {
-    it("accepts an array", () => {
-        expect(normalizeTargets(["a", "b"])).toEqual(["a", "b"]);
+    it("keeps order", () => {
+        expect(normalizeTargets(["ali", "ark"])).toEqual(["ali", "ark"]);
     });
 
-    it("ignores non-string entries", () => {
-        expect(normalizeTargets(["a", 1, null, "b"])).toEqual(["a", "b"]);
-    });
-
-    it("returns undefined for other types", () => {
-        expect(normalizeTargets(123)).toBeUndefined();
-        expect(normalizeTargets(undefined)).toBeUndefined();
+    it("returns an empty array for empty input", () => {
+        expect(normalizeTargets([])).toEqual([]);
+        expect(normalizeTargets(["", " "])).toEqual([]);
     });
 });

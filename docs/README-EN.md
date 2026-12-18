@@ -33,6 +33,9 @@ Volcengine and Alibaba Cloud require HMAC signatures, while my AI chat client on
 
 So I built this.
 
-## Contributing
+## Contributing and License
 
-See [CONTRIBUTING](../CONTRIBUTING.md).
+Thank you for contributing to balance-gateway. Please read [CONTRIBUTING](../CONTRIBUTING.md).  
+This repository is licensed under the [GNU Affero General Public License v3.0](../LICENSE) (AGPL-3.0-only). Contributions submitted to balance-gateway are released under the same license.  
+
+Copyright (C) 2026 Vanadiry

@@ -30,6 +30,9 @@ Worker 根据实例 ID 读取对应凭据，计算签名，向平台查询余额
 
 所以我做了这个。
 
-## 贡献
+## 贡献和许可
 
-参考[贡献指南](CONTRIBUTING.md)。
+感谢你愿意为 balance-gateway 贡献数据，请阅读[贡献指南](CONTRIBUTING.md)。  
+本仓库内容使用 [GNU Affero General Public License v3.0](LICENSE) 许可（AGPL-3.0-only），为 balance-gateway 提交的贡献内容默认以相同协议发布。  
+
+Copyright (C) 2026 Vanadiry

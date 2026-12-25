@@ -1,7 +1,7 @@
 # 火山引擎
 
 认证方式：IAM 用户的 AK/SK，`hmac-sha256-sigv4`
-上游端点：`https://api.deepseek.com/user/balance`
+上游端点：`https://billing.volcengineapi.com/`
 
 ## 创建 IAM 用户
 

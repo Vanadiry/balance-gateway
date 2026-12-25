@@ -1,7 +1,7 @@
 # 阿里云（中国）
 
 认证方式：RAM 用户的 AK/SK，`rpc-hmac-sha1`
-上游端点：`https://api.deepseek.com/user/balance`
+上游端点：`https://business.aliyuncs.com/`
 
 ## 创建 RAM 用户
 

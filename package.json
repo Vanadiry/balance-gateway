@@ -24,11 +24,11 @@
             }
         }
     },
-    "packageManager": "pnpm@12.26.0",
+    "packageManager": "pnpm@12.31.0",
     "devEngines": {
         "packageManager": {
             "name": "pnpm",
-            "version": "12.26.0",
+            "version": "12.31.0",
             "onFail": "download"
         }
     },
@@ -44,12 +44,12 @@
         "check": "pnpm typecheck && pnpm test"
     },
     "dependencies": {
-        "hono": "^4.13.23"
+        "hono": "^5.0.6"
     },
     "devDependencies": {
-        "@cloudflare/workers-types": "^5.20261203.1",
-        "typescript": "^7.0.2",
+        "@cloudflare/workers-types": "^5.20261223.1",
+        "typescript": "^7.1.2",
         "vitest": "^5.1.2",
-        "wrangler": "^4.171.0"
+        "wrangler": "^4.177.0"
     }
 }

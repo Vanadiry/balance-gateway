@@ -5,135 +5,135 @@ import type { GatewayEnv } from "../src/types";
 const env: GatewayEnv = { GATEWAY_TOKEN: "gateway-token" };
 
 describe("authorize", () => {
-    it("prefers X-Gateway-Token over Authorization", () => {
-        const headers = new Headers({
-            "X-Gateway-Token": "gateway-token",
-            Authorization: "Bearer wrong",
-        });
-
-        expect(authorize(env, headers)).toEqual({ name: "default", allow: "*" });
+  it("prefers X-Gateway-Token over Authorization", () => {
+    const headers = new Headers({
+      "X-Gateway-Token": "gateway-token",
+      Authorization: "Bearer wrong"
     });
 
-    it("does not fall back to Bearer when X-Gateway-Token is wrong", () => {
-        const headers = new Headers({
-            "X-Gateway-Token": "wrong",
-            Authorization: "Bearer gateway-token",
-        });
+    expect(authorize(env, headers)).toEqual({ name: "default", allow: "*" });
+  });
 
-        expect(() => authorize(env, headers)).toThrowError(/Invalid gateway token/);
+  it("does not fall back to Bearer when X-Gateway-Token is wrong", () => {
+    const headers = new Headers({
+      "X-Gateway-Token": "wrong",
+      Authorization: "Bearer gateway-token"
     });
 
-    it("accepts Bearer when X-Gateway-Token is absent", () => {
-        const headers = new Headers({
-            Authorization: "Bearer gateway-token",
-        });
+    expect(() => authorize(env, headers)).toThrowError(/Invalid gateway token/);
+  });
 
-        expect(authorize(env, headers)).toEqual({ name: "default", allow: "*" });
+  it("accepts Bearer when X-Gateway-Token is absent", () => {
+    const headers = new Headers({
+      Authorization: "Bearer gateway-token"
     });
 
-    it("rejects a missing token", () => {
-        expect(() => authorize(env, new Headers())).toThrowError(
-            /Missing gateway token/,
-        );
-    });
+    expect(authorize(env, headers)).toEqual({ name: "default", allow: "*" });
+  });
 
-    it("trims whitespace around the configured token", () => {
-        const padded: GatewayEnv = { GATEWAY_TOKEN: "  gateway-token\n" };
+  it("rejects a missing token", () => {
+    expect(() => authorize(env, new Headers())).toThrowError(
+      /Missing gateway token/
+    );
+  });
 
-        expect(
-            authorize(
-                padded,
-                new Headers({ "X-Gateway-Token": "gateway-token" }),
-            ),
-        ).toEqual({ name: "default", allow: "*" });
-    });
+  it("trims whitespace around the configured token", () => {
+    const padded: GatewayEnv = { GATEWAY_TOKEN: "  gateway-token\n" };
 
-    it("treats a whitespace-only configured token as missing", () => {
-        expect(() =>
-            authorize({ GATEWAY_TOKEN: "   " }, new Headers({ "X-Gateway-Token": "x" })),
-        ).toThrowError(/not configured/);
-    });
+    expect(
+      authorize(padded, new Headers({ "X-Gateway-Token": "gateway-token" }))
+    ).toEqual({ name: "default", allow: "*" });
+  });
+
+  it("treats a whitespace-only configured token as missing", () => {
+    expect(() =>
+      authorize(
+        { GATEWAY_TOKEN: "   " },
+        new Headers({ "X-Gateway-Token": "x" })
+      )
+    ).toThrowError(/not configured/);
+  });
 });
 
 function withAllow(allow: unknown): GatewayEnv {
-    return {
-        ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t", allow }]),
-    };
+  return {
+    ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t", allow }])
+  };
 }
 
 function tokenHeaders(): Headers {
-    return new Headers({ "X-Gateway-Token": "t" });
+  return new Headers({ "X-Gateway-Token": "t" });
 }
 
 describe("ACCESS_TOKENS allow", () => {
-    it("keeps an explicit instance list", () => {
-        expect(authorize(withAllow(["ark", "ali"]), tokenHeaders())).toEqual({
-            name: "client",
-            allow: ["ark", "ali"],
-        });
+  it("keeps an explicit instance list", () => {
+    expect(authorize(withAllow(["ark", "ali"]), tokenHeaders())).toEqual({
+      name: "client",
+      allow: ["ark", "ali"]
     });
+  });
 
-    it("treats a star string as everything", () => {
-        expect(authorize(withAllow("*"), tokenHeaders())).toEqual({
-            name: "client",
-            allow: "*",
-        });
+  it("treats a star string as everything", () => {
+    expect(authorize(withAllow("*"), tokenHeaders())).toEqual({
+      name: "client",
+      allow: "*"
     });
+  });
 
-    it("treats a star inside the list as everything", () => {
-        expect(authorize(withAllow(["*"]), tokenHeaders())).toEqual({
-            name: "client",
-            allow: "*",
-        });
+  it("treats a star inside the list as everything", () => {
+    expect(authorize(withAllow(["*"]), tokenHeaders())).toEqual({
+      name: "client",
+      allow: "*"
     });
+  });
 
-    it("defaults to everything when allow is omitted", () => {
-        const env: GatewayEnv = {
-            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t" }]),
-        };
+  it("defaults to everything when allow is omitted", () => {
+    const env: GatewayEnv = {
+      ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "t" }])
+    };
 
-        expect(authorize(env, tokenHeaders())).toEqual({
-            name: "client",
-            allow: "*",
-        });
+    expect(authorize(env, tokenHeaders())).toEqual({
+      name: "client",
+      allow: "*"
     });
+  });
 
-    it("rejects an empty allow list instead of allowing everything", () => {
-        expect(() => authorize(withAllow([]), tokenHeaders())).toThrowError(
-            /allow must not be empty/,
-        );
+  it("rejects an empty allow list instead of allowing everything", () => {
+    expect(() => authorize(withAllow([]), tokenHeaders())).toThrowError(
+      /allow must not be empty/
+    );
+  });
+
+  it("rejects non-string and unknown entries", () => {
+    expect(() => authorize(withAllow([1]), tokenHeaders())).toThrowError(
+      /must contain strings/
+    );
+    expect(() => authorize(withAllow(["Ark"]), tokenHeaders())).toThrowError(
+      /invalid id/
+    );
+    expect(() => authorize(withAllow("ark"), tokenHeaders())).toThrowError(
+      /not an array/
+    );
+  });
+
+  it("trims whitespace around token entries", () => {
+    const env: GatewayEnv = {
+      ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "  t \n" }])
+    };
+
+    expect(authorize(env, tokenHeaders())).toEqual({
+      name: "client",
+      allow: "*"
     });
+  });
 
-    it("rejects non-string and unknown entries", () => {
-        expect(() => authorize(withAllow([1]), tokenHeaders())).toThrowError(
-            /must contain strings/,
-        );
-        expect(() => authorize(withAllow(["Ark"]), tokenHeaders())).toThrowError(
-            /invalid id/,
-        );
-        expect(() => authorize(withAllow("ark"), tokenHeaders())).toThrowError(
-            /not an array/,
-        );
-    });
+  it("rejects a whitespace-only token entry", () => {
+    const env: GatewayEnv = {
+      ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "   " }])
+    };
 
-    it("trims whitespace around token entries", () => {
-        const env: GatewayEnv = {
-            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "  t \n" }]),
-        };
-
-        expect(authorize(env, tokenHeaders())).toEqual({
-            name: "client",
-            allow: "*",
-        });
-    });
-
-    it("rejects a whitespace-only token entry", () => {
-        const env: GatewayEnv = {
-            ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "   " }]),
-        };
-
-        expect(() => authorize(env, tokenHeaders())).toThrowError(
-            /token is missing/,
-        );
-    });
+    expect(() => authorize(env, tokenHeaders())).toThrowError(
+      /token is missing/
+    );
+  });
 });

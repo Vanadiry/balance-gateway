@@ -3,7 +3,7 @@ import pkg from "../package.json";
 import { VERSION } from "../src/index";
 
 describe("version", () => {
-    it("matches package.json", () => {
-        expect(VERSION).toBe(pkg.version);
-    });
+  it("matches package.json", () => {
+    expect(VERSION).toBe(pkg.version);
+  });
 });

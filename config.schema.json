@@ -1,214 +1,214 @@
 {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "title": "balance-gateway config",
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["instances"],
-    "properties": {
-        "$schema": { "type": "string" },
-        "$comment": {
-            "type": "string",
-            "description": "配置说明，不影响运行。"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "balance-gateway config",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["instances"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "$comment": {
+      "type": "string",
+      "description": "配置说明，不影响运行。"
+    },
+    "rateLimit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "false 时关闭限流"
         },
-        "rateLimit": {
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 10,
+          "description": "窗口内允许的请求数，每个令牌独立计数。"
+        },
+        "windowSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400,
+          "default": 60,
+          "description": "滚动窗口长度，单位秒。"
+        }
+      }
+    },
+    "instances": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "endpoint", "auth"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+            "description": "实例 ID，客户端用它作为 target。"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "false 时保留配置但拒绝查询"
+          },
+          "endpoint": {
+            "type": "string",
+            "format": "uri",
+            "description": "完整请求地址，必须为 https。allowPrivate 为 true 时可用 http。"
+          },
+          "method": {
+            "enum": ["GET", "POST"],
+            "default": "GET"
+          },
+          "query": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "查询参数，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
+          },
+          "headers": {
+            "type": "object",
+            "additionalProperties": { "type": "string" },
+            "description": "请求头，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
+          },
+          "body": {
+            "type": "string",
+            "description": "POST 请求体，可用 {{SECRET_NAME}}。"
+          },
+          "auth": {
             "type": "object",
             "additionalProperties": false,
+            "required": ["scheme"],
             "properties": {
-                "enabled": {
-                    "type": "boolean",
-                    "default": true,
-                    "description": "false 时关闭限流"
-                },
-                "limit": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 10000,
-                    "default": 10,
-                    "description": "窗口内允许的请求数，每个令牌独立计数。"
-                },
-                "windowSeconds": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 86400,
-                    "default": 60,
-                    "description": "滚动窗口长度，单位秒。"
-                }
-            }
-        },
-        "instances": {
-            "type": "array",
-            "items": {
+              "scheme": {
+                "enum": [
+                  "static-headers",
+                  "bearer",
+                  "rpc-hmac-sha1",
+                  "hmac-sha256-sigv4"
+                ],
+                "description": "认证方案"
+              },
+              "headers": {
                 "type": "object",
-                "additionalProperties": false,
-                "required": ["id", "endpoint", "auth"],
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
-                        "description": "实例 ID，客户端用它作为 target。"
-                    },
-                    "enabled": {
-                        "type": "boolean",
-                        "default": true,
-                        "description": "false 时保留配置但拒绝查询"
-                    },
-                    "endpoint": {
-                        "type": "string",
-                        "format": "uri",
-                        "description": "完整请求地址，必须为 https。allowPrivate 为 true 时可用 http。"
-                    },
-                    "method": {
-                        "enum": ["GET", "POST"],
-                        "default": "GET"
-                    },
-                    "query": {
-                        "type": "object",
-                        "additionalProperties": { "type": "string" },
-                        "description": "查询参数，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
-                    },
-                    "headers": {
-                        "type": "object",
-                        "additionalProperties": { "type": "string" },
-                        "description": "请求头，值里可用 {{SECRET_NAME}} 引用 Worker Secret。"
-                    },
-                    "body": {
-                        "type": "string",
-                        "description": "POST 请求体，可用 {{SECRET_NAME}}。"
-                    },
-                    "auth": {
-                        "type": "object",
-                        "additionalProperties": false,
-                        "required": ["scheme"],
-                        "properties": {
-                            "scheme": {
-                                "enum": [
-                                    "static-headers",
-                                    "bearer",
-                                    "rpc-hmac-sha1",
-                                    "hmac-sha256-sigv4"
-                                ],
-                                "description": "认证方案"
-                            },
-                            "headers": {
-                                "type": "object",
-                                "additionalProperties": { "type": "string" },
-                                "description": "static-headers 方案附加的请求头，值里可用 {{SECRET_NAME}}。"
-                            },
-                            "token": {
-                                "type": "string",
-                                "description": "bearer 方案的令牌，可用 {{SECRET_NAME}}。"
-                            },
-                            "header": {
-                                "type": "string",
-                                "description": "bearer 方案的请求头名，默认 Authorization。"
-                            },
-                            "prefix": {
-                                "type": "string",
-                                "description": "bearer 方案的前缀，默认 Bearer 加一个空格。"
-                            },
-                            "accessKey": {
-                                "type": "string",
-                                "description": "签名方案的 AccessKeyId，可用 {{SECRET_NAME}}。"
-                            },
-                            "secretKey": {
-                                "type": "string",
-                                "description": "签名方案的 AccessKeySecret，可用 {{SECRET_NAME}}。"
-                            },
-                            "format": {
-                                "type": "string",
-                                "description": "rpc-hmac-sha1 方案的 Format 参数，默认 JSON。"
-                            },
-                            "timestampParam": {
-                                "type": "string",
-                                "description": "时间戳参数名，默认 Timestamp。"
-                            },
-                            "nonceParam": {
-                                "type": "string",
-                                "description": "随机数参数名，默认 SignatureNonce。"
-                            },
-                            "signatureParam": {
-                                "type": "string",
-                                "description": "签名参数名，默认 Signature。"
-                            },
-                            "accessKeyParam": {
-                                "type": "string",
-                                "description": "AccessKeyId 参数名，默认 AccessKeyId。"
-                            },
-                            "formatParam": {
-                                "type": "string",
-                                "description": "Format 参数名，默认 Format。"
-                            },
-                            "region": {
-                                "type": "string",
-                                "description": "hmac-sha256-sigv4 方案的地域，例如 cn-beijing。"
-                            },
-                            "service": {
-                                "type": "string",
-                                "description": "hmac-sha256-sigv4 方案的服务名，例如 billing。"
-                            },
-                            "dateHeader": {
-                                "type": "string",
-                                "description": "日期头名称，默认 X-Date。"
-                            },
-                            "signedHeaders": {
-                                "type": "array",
-                                "items": { "type": "string" },
-                                "description": "参与签名的请求头，默认 host 和 X-Date。"
-                            },
-                            "algorithmLabel": {
-                                "type": "string",
-                                "description": "Authorization 里的算法标识，默认 HMAC-SHA256。"
-                            },
-                            "authorizationHeader": {
-                                "type": "string",
-                                "description": "签名写入的请求头，默认 Authorization。"
-                            },
-                            "scopeTerminator": {
-                                "type": "string",
-                                "description": "凭证范围的结尾，默认 request。"
-                            }
-                        },
-                        "allOf": [
-                            {
-                                "if": {
-                                    "properties": { "scheme": { "const": "static-headers" } }
-                                },
-                                "then": { "required": ["headers"] }
-                            },
-                            {
-                                "if": {
-                                    "properties": { "scheme": { "const": "bearer" } }
-                                },
-                                "then": { "required": ["token"] }
-                            },
-                            {
-                                "if": {
-                                    "properties": { "scheme": { "const": "rpc-hmac-sha1" } }
-                                },
-                                "then": { "required": ["accessKey", "secretKey"] }
-                            },
-                            {
-                                "if": {
-                                    "properties": { "scheme": { "const": "hmac-sha256-sigv4" } }
-                                },
-                                "then": {
-                                    "required": ["accessKey", "secretKey", "region", "service"]
-                                }
-                            }
-                        ]
-                    },
-                    "timeoutMs": {
-                        "type": "number",
-                        "minimum": 1,
-                        "default": 8000
-                    },
-                    "allowPrivate": {
-                        "type": "boolean",
-                        "default": false,
-                        "description": "允许 http 和私网地址，仅用于本地调试。"
-                    }
+                "additionalProperties": { "type": "string" },
+                "description": "static-headers 方案附加的请求头，值里可用 {{SECRET_NAME}}。"
+              },
+              "token": {
+                "type": "string",
+                "description": "bearer 方案的令牌，可用 {{SECRET_NAME}}。"
+              },
+              "header": {
+                "type": "string",
+                "description": "bearer 方案的请求头名，默认 Authorization。"
+              },
+              "prefix": {
+                "type": "string",
+                "description": "bearer 方案的前缀，默认 Bearer 加一个空格。"
+              },
+              "accessKey": {
+                "type": "string",
+                "description": "签名方案的 AccessKeyId，可用 {{SECRET_NAME}}。"
+              },
+              "secretKey": {
+                "type": "string",
+                "description": "签名方案的 AccessKeySecret，可用 {{SECRET_NAME}}。"
+              },
+              "format": {
+                "type": "string",
+                "description": "rpc-hmac-sha1 方案的 Format 参数，默认 JSON。"
+              },
+              "timestampParam": {
+                "type": "string",
+                "description": "时间戳参数名，默认 Timestamp。"
+              },
+              "nonceParam": {
+                "type": "string",
+                "description": "随机数参数名，默认 SignatureNonce。"
+              },
+              "signatureParam": {
+                "type": "string",
+                "description": "签名参数名，默认 Signature。"
+              },
+              "accessKeyParam": {
+                "type": "string",
+                "description": "AccessKeyId 参数名，默认 AccessKeyId。"
+              },
+              "formatParam": {
+                "type": "string",
+                "description": "Format 参数名，默认 Format。"
+              },
+              "region": {
+                "type": "string",
+                "description": "hmac-sha256-sigv4 方案的地域，例如 cn-beijing。"
+              },
+              "service": {
+                "type": "string",
+                "description": "hmac-sha256-sigv4 方案的服务名，例如 billing。"
+              },
+              "dateHeader": {
+                "type": "string",
+                "description": "日期头名称，默认 X-Date。"
+              },
+              "signedHeaders": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "参与签名的请求头，默认 host 和 X-Date。"
+              },
+              "algorithmLabel": {
+                "type": "string",
+                "description": "Authorization 里的算法标识，默认 HMAC-SHA256。"
+              },
+              "authorizationHeader": {
+                "type": "string",
+                "description": "签名写入的请求头，默认 Authorization。"
+              },
+              "scopeTerminator": {
+                "type": "string",
+                "description": "凭证范围的结尾，默认 request。"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "scheme": { "const": "static-headers" } }
+                },
+                "then": { "required": ["headers"] }
+              },
+              {
+                "if": {
+                  "properties": { "scheme": { "const": "bearer" } }
+                },
+                "then": { "required": ["token"] }
+              },
+              {
+                "if": {
+                  "properties": { "scheme": { "const": "rpc-hmac-sha1" } }
+                },
+                "then": { "required": ["accessKey", "secretKey"] }
+              },
+              {
+                "if": {
+                  "properties": { "scheme": { "const": "hmac-sha256-sigv4" } }
+                },
+                "then": {
+                  "required": ["accessKey", "secretKey", "region", "service"]
                 }
-            }
+              }
+            ]
+          },
+          "timeoutMs": {
+            "type": "number",
+            "minimum": 1,
+            "default": 8000
+          },
+          "allowPrivate": {
+            "type": "boolean",
+            "default": false,
+            "description": "允许 http 和私网地址，仅用于本地调试。"
+          }
         }
+      }
     }
+  }
 }

@@ -1,6 +1,6 @@
 # 阿里云（中国）
 
-认证方式：RAM 用户的 AK/SK，`rpc-hmac-sha1`
+认证方式：RAM 用户的 AK/SK，`rpc-hmac-sha1`  
 上游端点：`https://business.aliyuncs.com/`
 
 ## 创建 RAM 用户
@@ -23,14 +23,5 @@ ALI_AK=你的 AccessKey ID
 ALI_SK=你的 AccessKey Secret
 ```
 
-取值路径：`ali.Data.AvailableAmount`。
-
-## 常见错误
-
-| 错误 | 原因 |
-| --- | --- |
-| `NotAuthorized`、`NoPermission` | RAM 用户缺少 `AliyunBSSReadOnlyAccess` |
-| `InvalidAccessKeyId.NotFound` | AK 写错，或不属于这个 RAM 用户 |
-| `SignatureDoesNotMatch` | SK 写错，或签名参数不一致 |
-| `AuthSiteFail` | 账号站点和 endpoint 不匹配 |
-| `Missing secret: ALI_AK` | `.dev.vars` 或 Worker Secret 没有对应变量 |
+统一接口取值：`<实例 id>.balance`，默认配置下为 `ali.balance`  
+原始响应取值：`Data.AvailableAmount`

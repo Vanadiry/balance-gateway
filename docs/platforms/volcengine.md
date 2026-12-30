@@ -1,6 +1,6 @@
 # 火山引擎
 
-认证方式：IAM 用户的 AK/SK，`hmac-sha256-sigv4`
+认证方式：IAM 用户的 AK/SK，`hmac-sha256-sigv4`  
 上游端点：`https://billing.volcengineapi.com/`
 
 ## 创建 IAM 用户
@@ -24,13 +24,5 @@ ARK_AK=你的 AccessKey ID
 ARK_SK=你的 Secret AccessKey
 ```
 
-取值路径：`ark.Result.AvailableBalance`。
-
-## 常见错误
-
-| 错误 | 原因 |
-| --- | --- |
-| `InvalidAccessKey` | AK 不存在，或不属于这个 IAM 用户 |
-| `SignatureDoesNotMatch` | SK、region、service 或签名参数不一致 |
-| `NoPermission` | IAM 用户缺少 `BillingCenterReadOnlyAccess` |
-| `Missing secret: ARK_AK` | `.dev.vars` 或 Worker Secret 没有对应变量 |
+统一接口取值：`<实例 id>.balance`，默认配置下为 `ark.balance`  
+原始响应取值：`Result.AvailableBalance`

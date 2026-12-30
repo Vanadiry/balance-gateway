@@ -22,23 +22,24 @@
 前往你的 Cloudflare Workers 控制台，选中刚才创建的 Worker，进入设置页面。
 
 在“运行时变量和密钥”部分，选择“添加变量”。  
-“密钥”为下述表格中“所需密钥”对应的名称。
+“密钥”为下述表格中“所需密钥”对应的名称。  
 “值”为你供应商下发的 Key，需要勾选此行末尾的“密钥”选框。
 
 <img src="guide.png" alt="密钥" height="300">
 
 ### 实例
 
-默认附带了四个实例，无须修改 `config.json` 即可使用。  
+默认附带了一些实例，无须修改 `config.json` 即可使用。  
 建议你对每个平台单独创建一个只有费用权限的 Key。  
 遇到没有收录的平台，欢迎[提 issue 或 PR](../CONTRIBUTING.md)。
 
 | target | 平台/文档 | 所需密钥 |
 | --- | --- | --- |
-| `deepseek` | [DeepSeek](platforms/bearer.md) | `DEEPSEEK_KEY` |
-| `glm` | [智谱](platforms/bearer.md) | `GLM_KEY` |
+| `deepseek` | [DeepSeek](platforms/deepseek.md) | `DEEPSEEK_KEY` |
+| `glm` | [智谱](platforms/glm.md) | `GLM_KEY` |
 | `ark` | [火山引擎](platforms/volcengine.md) | `ARK_AK`、`ARK_SK` |
 | `ali` | [阿里云](platforms/aliyun.md) | `ALI_AK`、`ALI_SK` |
+| `opencode-go` | [OpenCode Go](platforms/opencode-go.md) | `OPENCODE_GO_KEY` |
 
 ### 绑定域名
 
@@ -47,12 +48,29 @@
 
 ## 调用
 
-`target` 取实例的 `id`，每次最多同时请求 20 个。
+`target` 取实例 `id`，可以用逗号分隔或重复传 `target` 参数，单次最多 20 个。
 
 网关令牌 `GATEWAY_TOKEN` 支持以下传入方式：
 
-- `X-Gateway-Token` 请求头：程序优先使用此项，推荐。
-- Bearer 认证：部分客户端会自动在这里带入模型 API 密钥，不推荐使用。
+- `X-Gateway-Token` 请求头：程序优先使用此项，推荐
+- Bearer 认证：部分客户端会自动在这里带入模型 API 密钥，不推荐使用
+
+### 接口
+
+- `GET /v1/balance`、`POST /v1/balance`：返回统一余额格式
+- `GET /v1/balance/raw`、`POST /v1/balance/raw`：原样返回上游响应
+- `GET /healthz`：确认服务在线，不需要令牌
+
+统一余额的 `kind` 为 `money` 或 `quota`。金额类示例：
+
+```json
+{
+  "deepseek": { "kind": "money", "balance": 6.22 },
+  "_errors": {}
+}
+```
+
+配额类的 `balance` 与 `detail` 见 [OpenCode Go](platforms/opencode-go.md)。
 
 ### 客户端调用
 
@@ -65,21 +83,12 @@
 | HTTP 方法 | `GET` |
 | 自定义 Headers（Key） | `X-Gateway-Token` |
 | 自定义 Headers（Value） | 刚才创建的 `GATEWAY_TOKEN` |
-| 余额取值 | 参考下述表格 |
-
-下面是不同平台的 `target` 和取值路径：
-
-| target | 余额取值 |
-| --- | --- |
-| `deepseek` | `deepseek.balance_infos[0].total_balance` |
-| `glm` | `glm.data.availableBalance` |
-| `ark` | `ark.Result.AvailableBalance` |
-| `ali` | `ali.Data.AvailableAmount` |
+| 余额取值 | `<实例id>.balance`，例如 `deepseek.balance` |
 
 ### 程序调用
 
 ```bash
-curl "https://<你的地址>/v1/balance?target=ark&target=ali" \
+curl "https://<你的地址>/v1/balance?target=ark,ali" \
   -H "X-Gateway-Token: <GATEWAY_TOKEN>"
 ```
 
@@ -91,6 +100,3 @@ curl -X POST "https://<你的地址>/v1/balance" \
   -H "Content-Type: application/json" \
   -d '{"target":["ark","ali"]}'
 ```
-
-返回按实例 ID 聚合，失败项放在 `_errors`。  
-`GET /healthz` 不需要令牌，用来确认服务在线。

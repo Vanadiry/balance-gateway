@@ -1,47 +1,12 @@
 {
   "$schema": "./config.schema.json",
-  "$comment": "示例配置，按需修改。密钥通过 secrets 引用 .dev.vars 或 Worker Secret，不要写在这里；GLM 余额为控制台侧接口，可能随平台调整。",
-  "rateLimit": {
-    "limit": 10,
-    "windowSeconds": 60
-  },
+  "$comment": "示例配置，按需修改。请勿将密钥写入此处！ Example configuration, modify as needed. Do not write keys here!",
+  "rateLimit": { "limit": 10, "windowSeconds": 60 },
   "instances": [
-    {
-      "id": "deepseek",
-      "preset": "deepseek",
-      "secrets": {
-        "token": "DEEPSEEK_KEY"
-      }
-    },
-    {
-      "id": "glm",
-      "preset": "glm",
-      "secrets": {
-        "token": "GLM_KEY"
-      }
-    },
-    {
-      "id": "ark",
-      "preset": "ark",
-      "secrets": {
-        "accessKey": "ARK_AK",
-        "secretKey": "ARK_SK"
-      }
-    },
-    {
-      "id": "ali",
-      "preset": "ali",
-      "secrets": {
-        "accessKey": "ALI_AK",
-        "secretKey": "ALI_SK"
-      }
-    },
-    {
-      "id": "opencode-go",
-      "preset": "opencode-go",
-      "secrets": {
-        "token": "OPENCODE_GO_KEY"
-      }
-    }
+    { "id": "deepseek", "preset": "deepseek", "secrets": { "token": "DEEPSEEK_KEY" } },
+    { "id": "glm", "preset": "glm", "secrets": { "token": "GLM_KEY" } },
+    { "id": "ark", "preset": "ark", "secrets": { "accessKey": "ARK_AK", "secretKey": "ARK_SK" } },
+    { "id": "ali", "preset": "ali", "secrets": { "accessKey": "ALI_AK", "secretKey": "ALI_SK" } },
+    { "id": "opencode-go", "preset": "opencode-go", "secrets": { "token": "OPENCODE_GO_KEY" } }
   ]
 }

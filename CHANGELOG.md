@@ -1,5 +1,27 @@
 # Changelog
 
+## [v2.0.0] - 2026-12-30
+
+> 本次变更了配置文件格式，请重读[配置](docs/config.md)文档并重写配置文件
+
+### Breaking Changes
+
+- `/v1/balance` 改为返回统一余额格式，原始响应迁移至 `/v1/balance/raw`
+- `config.json` 仅支持预设实例，移除自定义配置
+- 实例 ID 格式改为 `^[a-z0-9][a-z0-9_-]{0,62}$`
+
+### Added
+
+- 统一余额格式支持金额类 `money` 与配额类 `quota`
+- 新增 `opencode-go` 预设与默认实例
+- target 支持逗号分隔、大小写不敏感，POST 支持逗号分隔字符串
+- 新增 `PARSE_ERROR` 错误码
+- 优化 DeepSeek API key 文档
+
+### Removed
+
+- 移除自定义认证方案配置
+
 ## [v1.0.0] - 2026-12-06
 
 ### Added

@@ -2,7 +2,7 @@ import type { BatchError } from "./batch";
 import { findInstance } from "./config";
 import { GatewayError } from "./errors";
 import type { AccessGrant } from "./gateway-auth";
-import { missingSecrets } from "./secrets";
+import { missingSecretNames } from "./secrets";
 import type { GatewayConfig, GatewayEnv, InstanceConfig } from "./types";
 
 function visible(instance: InstanceConfig, grant: AccessGrant): boolean {
@@ -29,18 +29,10 @@ export function resolveTargets(
         continue;
       }
 
-      const missing = missingSecrets(
-        {
-          query: instance.query,
-          headers: instance.headers,
-          body: instance.body,
-          auth: instance.auth
-        },
-        env
-      );
+      const missing = missingSecretNames(instance, env);
       if (missing.length > 0) {
         errors[id] = {
-          code: "DISABLED",
+          code: "CONFIG_ERROR",
           message: `missing secret: ${missing.join(", ")}`
         };
         continue;

@@ -1,6 +1,6 @@
 {
   "$schema": "./config.schema.json",
-  "$comment": "示例配置，按需修改。密钥通过 {{名称}} 引用 .dev.vars 或 Worker Secret，不要写在这里；GLM 余额为控制台侧接口，可能随平台调整。",
+  "$comment": "示例配置，按需修改。密钥通过 secrets 引用 .dev.vars 或 Worker Secret，不要写在这里；GLM 余额为控制台侧接口，可能随平台调整。",
   "rateLimit": {
     "limit": 10,
     "windowSeconds": 60
@@ -8,46 +8,39 @@
   "instances": [
     {
       "id": "deepseek",
-      "endpoint": "https://api.deepseek.com/user/balance",
-      "auth": {
-        "scheme": "bearer",
-        "token": "{{DEEPSEEK_KEY}}"
+      "preset": "deepseek",
+      "secrets": {
+        "token": "DEEPSEEK_KEY"
       }
     },
     {
       "id": "glm",
-      "endpoint": "https://open.bigmodel.cn/api/biz/account/query-customer-account-report",
-      "auth": {
-        "scheme": "bearer",
-        "token": "{{GLM_KEY}}"
+      "preset": "glm",
+      "secrets": {
+        "token": "GLM_KEY"
       }
     },
     {
       "id": "ark",
-      "endpoint": "https://billing.volcengineapi.com/",
-      "query": {
-        "Action": "QueryBalanceAcct",
-        "Version": "2022-01-01"
-      },
-      "auth": {
-        "scheme": "hmac-sha256-sigv4",
-        "accessKey": "{{ARK_AK}}",
-        "secretKey": "{{ARK_SK}}",
-        "region": "cn-beijing",
-        "service": "billing"
+      "preset": "ark",
+      "secrets": {
+        "accessKey": "ARK_AK",
+        "secretKey": "ARK_SK"
       }
     },
     {
       "id": "ali",
-      "endpoint": "https://business.aliyuncs.com/",
-      "query": {
-        "Action": "QueryAccountBalance",
-        "Version": "2017-12-14"
-      },
-      "auth": {
-        "scheme": "rpc-hmac-sha1",
-        "accessKey": "{{ALI_AK}}",
-        "secretKey": "{{ALI_SK}}"
+      "preset": "ali",
+      "secrets": {
+        "accessKey": "ALI_AK",
+        "secretKey": "ALI_SK"
+      }
+    },
+    {
+      "id": "opencode-go",
+      "preset": "opencode-go",
+      "secrets": {
+        "token": "OPENCODE_GO_KEY"
       }
     }
   ]

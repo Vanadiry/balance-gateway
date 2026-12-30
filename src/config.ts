@@ -1,25 +1,16 @@
 // YAML 解析需要额外依赖，配置使用 JSON
 import rawConfig from "../config.json";
-import { findAuthScheme } from "./auth/index";
 import { GatewayError } from "./errors";
-import { ID_PATTERN } from "./ids";
+import { ID_PATTERN, RESERVED_IDS } from "./ids";
+import { getPreset } from "./presets/index";
 import type {
-  AuthConfig,
   GatewayConfig,
-  GatewayEnv,
   InstanceConfig,
+  Preset,
   RateLimitConfig
 } from "./types";
 
-const PRIVATE_HOSTS = [
-  /^localhost$/i,
-  /^127\./,
-  /^10\./,
-  /^192\.168\./,
-  /^169\.254\./,
-  /^172\.(1[6-9]|2\d|3[01])\./,
-  /^\[?::1\]?$/
-];
+const INSTANCE_FIELDS = new Set(["id", "preset", "secrets"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,131 +18,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function fail(index: number, message: string): never {
   throw new Error(`instances[${index}]: ${message}`);
-}
-
-function parseNumber(
-  value: unknown,
-  fallback: number,
-  index: number,
-  name: string,
-  min: number
-): number {
-  if (value === undefined) return fallback;
-  if (typeof value !== "number" || !Number.isFinite(value) || value < min) {
-    fail(index, `${name} is not a number >= ${min}`);
-  }
-  return value;
-}
-
-function parseStringMap(
-  value: unknown,
-  index: number,
-  name: string
-): Record<string, string> {
-  if (value === undefined) return {};
-
-  if (!isRecord(value)) fail(index, `${name} is not an object`);
-
-  const result: Record<string, string> = {};
-  for (const [key, item] of Object.entries(value)) {
-    if (typeof item !== "string") fail(index, `${name}.${key} is not a string`);
-    result[key] = item;
-  }
-  return result;
-}
-
-function parseUrl(value: string, index: number): URL {
-  try {
-    return new URL(value);
-  } catch {
-    fail(index, "endpoint is not a valid URL");
-  }
-}
-
-function validateEndpoint(
-  raw: string,
-  allowPrivate: boolean,
-  index: number
-): void {
-  const url = parseUrl(raw, index);
-  const allowHttp = allowPrivate && url.protocol === "http:";
-
-  if (url.protocol !== "https:" && !allowHttp) {
-    fail(index, "endpoint is not https");
-  }
-  if (url.username || url.password) {
-    fail(index, "endpoint contains credentials");
-  }
-  if (
-    !allowPrivate &&
-    PRIVATE_HOSTS.some((pattern) => pattern.test(url.hostname))
-  ) {
-    fail(index, "endpoint points to a private host");
-  }
-}
-
-function parseAuth(value: unknown, index: number): AuthConfig {
-  if (!isRecord(value)) fail(index, "auth is missing");
-
-  const scheme = value.scheme;
-  if (typeof scheme !== "string" || scheme.length === 0) {
-    fail(index, "auth.scheme is missing");
-  }
-
-  const handler = findAuthScheme(scheme);
-  if (!handler) {
-    fail(index, `unknown auth scheme ${scheme}`);
-  }
-
-  const config = { ...value, scheme } as AuthConfig;
-  try {
-    handler.validate(config);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    fail(index, `auth: ${message}`);
-  }
-
-  return config;
-}
-
-function parseInstance(value: unknown, index: number): InstanceConfig {
-  if (!isRecord(value)) fail(index, "not an object");
-
-  const id = value.id;
-  if (typeof id !== "string" || !ID_PATTERN.test(id)) {
-    fail(index, "id does not match [a-z0-9][a-z0-9-]*");
-  }
-
-  const endpoint = value.endpoint;
-  if (typeof endpoint !== "string" || endpoint.length === 0) {
-    fail(index, "endpoint is missing");
-  }
-
-  const allowPrivate = value.allowPrivate === true;
-  validateEndpoint(endpoint, allowPrivate, index);
-
-  const method = value.method ?? "GET";
-  if (method !== "GET" && method !== "POST") {
-    fail(index, "method is not GET or POST");
-  }
-
-  const body = value.body;
-  if (body !== undefined && typeof body !== "string") {
-    fail(index, "body is not a string");
-  }
-
-  return {
-    id,
-    enabled: value.enabled !== false,
-    endpoint,
-    method,
-    query: parseStringMap(value.query, index, "query"),
-    headers: parseStringMap(value.headers, index, "headers"),
-    body,
-    auth: parseAuth(value.auth, index),
-    timeoutMs: parseNumber(value.timeoutMs, 8000, index, "timeoutMs", 1),
-    allowPrivate
-  };
 }
 
 function parseRateLimit(value: unknown): RateLimitConfig {
@@ -190,6 +56,68 @@ function parseRateLimit(value: unknown): RateLimitConfig {
   return { enabled, limit, windowSeconds };
 }
 
+function parseSecrets(
+  value: unknown,
+  preset: Preset,
+  index: number
+): Record<string, string> {
+  if (!isRecord(value)) fail(index, "secrets is not an object");
+
+  const secrets: Record<string, string> = {};
+  for (const [slot, name] of Object.entries(value)) {
+    if (!preset.secretSlots.includes(slot)) {
+      fail(index, `unknown secret slot ${slot}`);
+    }
+    if (typeof name !== "string" || name.trim().length === 0) {
+      fail(index, `secrets.${slot} is not a non-empty string`);
+    }
+    secrets[slot] = name;
+  }
+
+  for (const slot of preset.secretSlots) {
+    if (!(slot in secrets)) {
+      fail(index, `missing secret slot ${slot}`);
+    }
+  }
+  return secrets;
+}
+
+function parseInstance(value: unknown, index: number): InstanceConfig {
+  if (!isRecord(value)) fail(index, "not an object");
+
+  for (const field of Object.keys(value)) {
+    if (!INSTANCE_FIELDS.has(field)) {
+      fail(index, `unknown field ${field}`);
+    }
+  }
+
+  const id = value.id;
+  if (typeof id !== "string") {
+    fail(index, "id does not match [a-z0-9][a-z0-9_-]{0,62}");
+  }
+  if (RESERVED_IDS.has(id)) {
+    fail(index, "id is reserved");
+  }
+  if (!ID_PATTERN.test(id)) {
+    fail(index, "id does not match [a-z0-9][a-z0-9_-]{0,62}");
+  }
+
+  const presetName = value.preset;
+  if (typeof presetName !== "string" || presetName.length === 0) {
+    fail(index, "preset is missing");
+  }
+  const preset = getPreset(presetName);
+  if (!preset) {
+    fail(index, `unknown preset ${presetName}`);
+  }
+
+  return {
+    id,
+    preset: presetName,
+    secrets: parseSecrets(value.secrets, preset, index)
+  };
+}
+
 export function parseConfig(value: unknown): GatewayConfig {
   if (!isRecord(value)) throw new Error("config is not an object");
 
@@ -220,17 +148,8 @@ try {
   console.error(`invalid config: ${bundledError}`);
 }
 
-let warnedLegacyConfig = false;
-
-// 配置只来自仓库里的 config.json，不再读取 CONFIG 变量
-export function getConfig(env?: GatewayEnv): GatewayConfig {
-  if (env?.CONFIG !== undefined && !warnedLegacyConfig) {
-    warnedLegacyConfig = true;
-    console.warn(
-      "CONFIG variable is ignored: edit config.json in the repository and redeploy"
-    );
-  }
-
+// 配置只来自仓库里的 config.json
+export function getConfig(): GatewayConfig {
   if (!bundledConfig) {
     throw new GatewayError(
       "CONFIG_ERROR",
@@ -258,9 +177,6 @@ export function findInstance(
       `instance not found: ${id}`,
       404
     );
-  }
-  if (!instance.enabled) {
-    throw new GatewayError("DISABLED", `instance ${id} is disabled`, 403);
   }
   return instance;
 }

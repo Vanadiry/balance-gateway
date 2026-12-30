@@ -17,11 +17,6 @@ export interface SigV4Input {
   region: string;
   service: string;
   now: Date;
-  dateHeader?: string;
-  signedHeaders?: string[];
-  algorithmLabel?: string;
-  authorizationHeader?: string;
-  scopeTerminator?: string;
 }
 
 export interface SigV4Output {
@@ -110,19 +105,11 @@ function uniqueHeaders(names: string[]): string[] {
 }
 
 export async function signSigV4(input: SigV4Input): Promise<SigV4Output> {
-  const dateHeader = input.dateHeader ?? DEFAULT_DATE_HEADER;
-  const authorizationHeader =
-    input.authorizationHeader ?? DEFAULT_AUTHORIZATION_HEADER;
-  const algorithmLabel = input.algorithmLabel ?? DEFAULT_ALGORITHM_LABEL;
-  const scopeTerminator = input.scopeTerminator ?? DEFAULT_SCOPE_TERMINATOR;
+  const dateHeader = DEFAULT_DATE_HEADER;
   const xDate = formatDate(input.now);
   const shortDate = xDate.slice(0, 8);
 
-  const signed = uniqueHeaders([
-    ...(input.signedHeaders ?? ["host", dateHeader.toLowerCase()]),
-    "host",
-    dateHeader.toLowerCase()
-  ]);
+  const signed = uniqueHeaders(["host", dateHeader.toLowerCase()]);
   const headerValues: Record<string, string> = {
     ...input.headers,
     host: input.url.host,
@@ -157,9 +144,9 @@ export async function signSigV4(input: SigV4Input): Promise<SigV4Output> {
     payloadHash
   ].join("\n");
 
-  const scope = `${shortDate}/${input.region}/${input.service}/${scopeTerminator}`;
+  const scope = `${shortDate}/${input.region}/${input.service}/${DEFAULT_SCOPE_TERMINATOR}`;
   const stringToSign = [
-    algorithmLabel,
+    DEFAULT_ALGORITHM_LABEL,
     xDate,
     scope,
     await sha256Hex(canonicalRequest)
@@ -168,10 +155,10 @@ export async function signSigV4(input: SigV4Input): Promise<SigV4Output> {
   const kDate = await hmac(input.secretKey, shortDate);
   const kRegion = await hmac(kDate, input.region);
   const kService = await hmac(kRegion, input.service);
-  const kSigning = await hmac(kService, scopeTerminator);
+  const kSigning = await hmac(kService, DEFAULT_SCOPE_TERMINATOR);
   const signature = toHex(await hmac(kSigning, stringToSign));
   const authorization =
-    `${algorithmLabel} Credential=${input.accessKeyId}/${scope}, ` +
+    `${DEFAULT_ALGORITHM_LABEL} Credential=${input.accessKeyId}/${scope}, ` +
     `SignedHeaders=${signed.join(";")}, Signature=${signature}`;
 
   return {
@@ -179,7 +166,7 @@ export async function signSigV4(input: SigV4Input): Promise<SigV4Output> {
     authorization,
     headers: {
       [dateHeader]: xDate,
-      [authorizationHeader]: authorization
+      [DEFAULT_AUTHORIZATION_HEADER]: authorization
     }
   };
 }

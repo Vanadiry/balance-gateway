@@ -40,12 +40,6 @@ describe("bearerHeaders", () => {
       Authorization: "Bearer sk-test"
     });
   });
-
-  it("supports a custom header and prefix", () => {
-    expect(bearerHeaders("sk-test", "X-Api-Key", "")).toEqual({
-      "X-Api-Key": "sk-test"
-    });
-  });
 });
 
 describe("deepseek preset", () => {

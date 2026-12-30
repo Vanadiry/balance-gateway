@@ -1,8 +1,3 @@
-const DEFAULT_ACCESS_KEY_PARAM = "AccessKeyId";
-const DEFAULT_FORMAT_PARAM = "Format";
-const DEFAULT_NONCE_PARAM = "SignatureNonce";
-const DEFAULT_SIGNATURE_PARAM = "Signature";
-const DEFAULT_TIMESTAMP_PARAM = "Timestamp";
 const SIGNATURE_METHOD = "HMAC-SHA1";
 const SIGNATURE_VERSION = "1.0";
 
@@ -14,11 +9,6 @@ export interface RpcSignInput {
   timestamp: string;
   nonce: string;
   format?: string;
-  timestampParam?: string;
-  nonceParam?: string;
-  signatureParam?: string;
-  accessKeyParam?: string;
-  formatParam?: string;
 }
 
 // 阿里云 RPC 签名要求的 percent-encode，比 encodeURIComponent 多编码 !'()*
@@ -58,17 +48,16 @@ async function hmacSha1Base64(key: string, message: string): Promise<string> {
 export async function signRpcHmacSha1(
   input: RpcSignInput
 ): Promise<Record<string, string>> {
-  const signatureParam = input.signatureParam ?? DEFAULT_SIGNATURE_PARAM;
   const params: Record<string, string> = { ...input.params };
-  delete params[signatureParam];
+  delete params.Signature;
 
-  params[input.accessKeyParam ?? DEFAULT_ACCESS_KEY_PARAM] = input.accessKeyId;
+  params.AccessKeyId = input.accessKeyId;
   params.SignatureMethod = SIGNATURE_METHOD;
   params.SignatureVersion = SIGNATURE_VERSION;
-  params[input.timestampParam ?? DEFAULT_TIMESTAMP_PARAM] = input.timestamp;
-  params[input.nonceParam ?? DEFAULT_NONCE_PARAM] = input.nonce;
+  params.Timestamp = input.timestamp;
+  params.SignatureNonce = input.nonce;
   if (input.format !== undefined) {
-    params[input.formatParam ?? DEFAULT_FORMAT_PARAM] = input.format;
+    params.Format = input.format;
   }
 
   const canonical = canonicalQuery(params);
@@ -78,5 +67,5 @@ export async function signRpcHmacSha1(
     stringToSign
   );
 
-  return { ...params, [signatureParam]: signature };
+  return { ...params, Signature: signature };
 }

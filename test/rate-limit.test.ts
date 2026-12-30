@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RateLimiter, allowRequest, checkWindow } from "../src/rate-limit";
-import type { GatewayEnv, RateLimitConfig } from "../src/types";
+import type { RateLimitConfig } from "../src/types";
 
 const config: RateLimitConfig = { enabled: true, limit: 2, windowSeconds: 60 };
 

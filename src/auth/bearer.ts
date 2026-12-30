@@ -1,7 +1,3 @@
-export function bearerHeaders(
-  token: string,
-  header = "Authorization",
-  prefix = "Bearer "
-): Record<string, string> {
-  return { [header]: `${prefix}${token}` };
+export function bearerHeaders(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
 }

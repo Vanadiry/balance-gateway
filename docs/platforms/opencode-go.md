@@ -1,5 +1,7 @@
 # OpenCode Go
 
+[English](../en/platforms/opencode-go.md)
+
 认证方式：API Key，Bearer  
 上游端点：`https://opencode.ai/inference/go/v1/usage`
 

@@ -6,7 +6,7 @@
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Vanadiry/balance-gateway)
 
 请务必阅读[快速开始](docs/guide.md)来了解如何部署，实例配置见[配置](docs/config.md)。  
-English: [README-EN](docs/README-EN.md)
+[English](docs/en/README.md)
 
 ## 功能
 

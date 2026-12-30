@@ -1,5 +1,7 @@
 # 智谱
 
+[English](../en/platforms/glm.md)
+
 认证方式：API Key，Bearer  
 上游端点：`https://open.bigmodel.cn/api/biz/account/query-customer-account-report`  
 

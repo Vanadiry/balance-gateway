@@ -1,5 +1,7 @@
 # 贡献指南
 
+[English](docs/en/CONTRIBUTING.md)
+
 感谢你使用本项目。  
 如发现漏洞，或需要新的功能，请提出 Issue。若要提交 PR，请先阅读本指南。
 

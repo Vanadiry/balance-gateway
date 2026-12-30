@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allowRequest, checkWindow } from "../src/rate-limit";
+import { RateLimiter, allowRequest, checkWindow } from "../src/rate-limit";
 import type { GatewayEnv, RateLimitConfig } from "../src/types";
 
 const config: RateLimitConfig = { enabled: true, limit: 2, windowSeconds: 60 };
@@ -157,5 +157,83 @@ describe("allowRequest logging", () => {
     await fresh.allowRequest({}, "client-a", { ...config, enabled: false });
 
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+function memoryState(initial?: number[]) {
+  let stored = initial;
+  let pending: Promise<void> | undefined;
+  const state = {
+    blockConcurrencyWhile: (callback: () => Promise<void>) => {
+      pending = callback();
+    },
+    storage: {
+      get: vi.fn(async () => stored),
+      put: vi.fn(async (_key: string, value: number[]) => {
+        stored = value;
+      })
+    }
+  };
+  return { state, ready: () => pending ?? Promise.resolve() };
+}
+
+describe("RateLimiter", () => {
+  it("allows requests up to the limit and stores hits", async () => {
+    const { state, ready } = memoryState();
+    const limiter = new RateLimiter(state as unknown as DurableObjectState);
+    await ready();
+
+    const first = await limiter.fetch(
+      new Request("https://rate-limit.internal/check?limit=2&window=60")
+    );
+    const firstBody = (await first.json()) as {
+      allowed: boolean;
+      remaining: number;
+    };
+    expect(first.status).toBe(200);
+    expect(firstBody).toEqual({ allowed: true, retryAfter: 0, remaining: 1 });
+
+    await limiter.fetch(
+      new Request("https://rate-limit.internal/check?limit=2&window=60")
+    );
+    const third = await limiter.fetch(
+      new Request("https://rate-limit.internal/check?limit=2&window=60")
+    );
+    const thirdBody = (await third.json()) as {
+      allowed: boolean;
+      retryAfter: number;
+    };
+    expect(thirdBody.allowed).toBe(false);
+    expect(thirdBody.retryAfter).toBeGreaterThan(0);
+    expect(state.storage.put).toHaveBeenCalled();
+  });
+
+  it("restores hits from storage", async () => {
+    const { state, ready } = memoryState([Date.now()]);
+    const limiter = new RateLimiter(state as unknown as DurableObjectState);
+    await ready();
+
+    const response = await limiter.fetch(
+      new Request("https://rate-limit.internal/check?limit=1&window=60")
+    );
+    const body = (await response.json()) as { allowed: boolean };
+    expect(body.allowed).toBe(false);
+  });
+
+  it("rejects invalid limit or window values", async () => {
+    const { state, ready } = memoryState();
+    const limiter = new RateLimiter(state as unknown as DurableObjectState);
+    await ready();
+
+    for (const query of [
+      "limit=0&window=60",
+      "limit=2&window=0",
+      "limit=x&window=60"
+    ]) {
+      const response = await limiter.fetch(
+        new Request(`https://rate-limit.internal/check?${query}`)
+      );
+      expect(response.status).toBe(400);
+    }
   });
 });

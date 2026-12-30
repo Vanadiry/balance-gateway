@@ -11,12 +11,12 @@ interface TokenGrant extends AccessGrant {
   token: string;
 }
 
-// 常量时间比较，避免时序侧信道
+// 不按长度提前返回，减少长度差异造成的时序信号
 export function safeEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  const max = Math.max(a.length, b.length);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < max; i += 1) {
+    diff |= (a.charCodeAt(i) | 0) ^ (b.charCodeAt(i) | 0);
   }
   return diff === 0;
 }
@@ -51,15 +51,20 @@ function parseAllow(value: unknown, index: number): string[] | "*" {
       503
     );
   }
-  if (value.includes("*")) return "*";
 
-  return value.map((item) => {
+  const ids: string[] = [];
+  let hasWildcard = false;
+  for (const item of value) {
     if (typeof item !== "string") {
       throw new GatewayError(
         "CONFIG_ERROR",
         `ACCESS_TOKENS[${index}].allow must contain strings`,
         503
       );
+    }
+    if (item === "*") {
+      hasWildcard = true;
+      continue;
     }
     if (!ID_PATTERN.test(item)) {
       throw new GatewayError(
@@ -68,8 +73,20 @@ function parseAllow(value: unknown, index: number): string[] | "*" {
         503
       );
     }
-    return item;
-  });
+    ids.push(item);
+  }
+
+  if (hasWildcard) {
+    if (ids.length > 0) {
+      throw new GatewayError(
+        "CONFIG_ERROR",
+        `ACCESS_TOKENS[${index}].allow must use "*" alone for all instances`,
+        503
+      );
+    }
+    return "*";
+  }
+  return ids;
 }
 
 function parseAccessTokens(raw: string): TokenGrant[] {
@@ -91,6 +108,7 @@ function parseAccessTokens(raw: string): TokenGrant[] {
     );
   }
 
+  const names = new Set<string>();
   return parsed.map((entry, index) => {
     if (typeof entry !== "object" || entry === null) {
       throw new GatewayError(
@@ -108,10 +126,26 @@ function parseAccessTokens(raw: string): TokenGrant[] {
         503
       );
     }
+    const name = typeof item.name === "string" ? item.name.trim() : "";
+    if (name.length === 0) {
+      throw new GatewayError(
+        "CONFIG_ERROR",
+        `ACCESS_TOKENS[${index}].name is missing`,
+        503
+      );
+    }
+    if (names.has(name)) {
+      throw new GatewayError(
+        "CONFIG_ERROR",
+        `ACCESS_TOKENS[${index}].name is duplicated`,
+        503
+      );
+    }
+    names.add(name);
 
     return {
       token,
-      name: typeof item.name === "string" ? item.name : `token-${index}`,
+      name,
       allow: parseAllow(item.allow, index)
     };
   });

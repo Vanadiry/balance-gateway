@@ -5,41 +5,131 @@ import { GatewayError } from "./errors";
 import { authorize, type AccessGrant } from "./gateway-auth";
 import { normalizeTargets } from "./params";
 import { queryInstance } from "./query";
-import { allowRequest } from "./rate-limit";
+import { allowRequest, type RateLimitResult } from "./rate-limit";
 import { resolveTargets } from "./targets";
 import type { GatewayEnv } from "./types";
 
 export const VERSION = "2.0.0";
+
+const MAX_REQUEST_BYTES = 16 * 1024;
+const BALANCE_PATHS = new Set(["/v1/balance", "/v1/balance/raw"]);
 
 type Variables = { grant: AccessGrant };
 type AppContext = Context<{ Bindings: GatewayEnv; Variables: Variables }>;
 
 const app = new Hono<{ Bindings: GatewayEnv; Variables: Variables }>();
 
-app.get("/healthz", (c) => c.json({ ok: true, version: VERSION }));
+app.get("/healthz", (c) => {
+  getConfig();
+  return c.json({ ok: true, version: VERSION });
+});
+
+function rateLimited(c: AppContext, result: RateLimitResult): Response {
+  c.header(
+    "Retry-After",
+    String(result.retryAfter > 0 ? result.retryAfter : 1)
+  );
+  return c.json(
+    {
+      ok: false,
+      error: { code: "RATE_LIMITED", message: "Too many requests" }
+    },
+    429
+  );
+}
 
 app.use("/v1/*", async (c, next) => {
   c.header("Cache-Control", "no-store");
 
-  const grant = authorize(c.env, c.req.raw.headers);
+  const path = c.req.path;
+  const method = c.req.method;
+  if (!BALANCE_PATHS.has(path) || (method !== "GET" && method !== "POST")) {
+    await next();
+    return;
+  }
+
+  const config = getConfig();
+
+  let grant: AccessGrant;
+  try {
+    grant = authorize(c.env, c.req.raw.headers);
+  } catch (error) {
+    const ip = c.req.header("cf-connecting-ip")?.trim() || "unknown";
+    const rate = await allowRequest(
+      c.env,
+      `auth-failure:${ip}`,
+      config.rateLimit
+    );
+    if (!rate.allowed) {
+      return rateLimited(c, rate);
+    }
+    throw error;
+  }
+
   c.set("grant", grant);
 
-  const rate = await allowRequest(c.env, grant.name, getConfig().rateLimit);
+  const rate = await allowRequest(
+    c.env,
+    `token:${grant.name}`,
+    config.rateLimit
+  );
   if (!rate.allowed) {
-    c.header("Retry-After", String(rate.retryAfter > 0 ? rate.retryAfter : 1));
-    return c.json(
-      {
-        ok: false,
-        error: { code: "RATE_LIMITED", message: "Too many requests" }
-      },
-      429
-    );
+    return rateLimited(c, rate);
   }
 
   await next();
 });
 
+async function readJsonObject(c: AppContext): Promise<Record<string, unknown>> {
+  const contentType = c.req.header("content-type")?.toLowerCase() ?? "";
+  if (!contentType.startsWith("application/json")) {
+    throw new GatewayError(
+      "BAD_REQUEST",
+      "content-type must be application/json",
+      400
+    );
+  }
+
+  const declared = c.req.header("content-length");
+  if (declared !== null) {
+    const size = Number(declared);
+    if (Number.isFinite(size) && size > MAX_REQUEST_BYTES) {
+      throw new GatewayError("BAD_REQUEST", "request body is too large", 400);
+    }
+  }
+
+  const text = await c.req.text();
+  if (new TextEncoder().encode(text).byteLength > MAX_REQUEST_BYTES) {
+    throw new GatewayError("BAD_REQUEST", "request body is too large", 400);
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new GatewayError(
+      "BAD_REQUEST",
+      "request body is not valid JSON",
+      400
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new GatewayError("BAD_REQUEST", "request body is not an object", 400);
+  }
+  return parsed as Record<string, unknown>;
+}
+
 async function handleBalance(c: AppContext) {
+  if (c.req.method !== "GET" && c.req.method !== "POST") {
+    return c.json(
+      {
+        ok: false,
+        error: { code: "METHOD_NOT_ALLOWED", message: "Method not allowed" }
+      },
+      405
+    );
+  }
+
   const grant = c.get("grant");
   const config = getConfig();
 
@@ -47,14 +137,15 @@ async function handleBalance(c: AppContext) {
   if (c.req.method === "GET") {
     raw = c.req.queries("target") ?? [];
   } else {
-    const body = (await c.req.json().catch(() => ({}))) as { target?: unknown };
-    if (typeof body.target === "string") {
-      raw = [body.target];
+    const body = await readJsonObject(c);
+    const target = body.target;
+    if (typeof target === "string") {
+      raw = [target];
     } else if (
-      Array.isArray(body.target) &&
-      body.target.every((value) => typeof value === "string")
+      Array.isArray(target) &&
+      target.every((value) => typeof value === "string")
     ) {
-      raw = body.target;
+      raw = target;
     } else {
       throw new GatewayError(
         "BAD_REQUEST",

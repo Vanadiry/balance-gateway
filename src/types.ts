@@ -70,7 +70,6 @@ export interface RawResponse {
 
 export type ErrorCode =
   | "UNAUTHORIZED"
-  | "FORBIDDEN"
   | "TARGET_NOT_FOUND"
   | "BAD_REQUEST"
   | "CONFIG_ERROR"
@@ -79,6 +78,7 @@ export type ErrorCode =
   | "TIMEOUT"
   | "RATE_LIMITED"
   | "NOT_FOUND"
+  | "METHOD_NOT_ALLOWED"
   | "INTERNAL_ERROR";
 
 export interface QuerySuccess {

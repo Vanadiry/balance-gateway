@@ -1,5 +1,7 @@
 import type { GatewayEnv, RateLimitConfig } from "./types";
 
+const CHECK_TIMEOUT_MS = 1000;
+
 export interface RateLimitResult {
   allowed: boolean;
   retryAfter: number;
@@ -72,7 +74,11 @@ export async function allowRequest(
     url.searchParams.set("limit", String(config.limit));
     url.searchParams.set("window", String(config.windowSeconds));
 
-    const response = await stub.fetch(new Request(url.toString()));
+    const response = await stub.fetch(
+      new Request(url.toString(), {
+        signal: AbortSignal.timeout(CHECK_TIMEOUT_MS)
+      })
+    );
     if (!response.ok) {
       warnFailure(`durable object returned HTTP ${response.status}`);
       return { allowed: true, retryAfter: 0 };

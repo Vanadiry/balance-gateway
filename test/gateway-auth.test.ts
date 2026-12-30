@@ -116,6 +116,34 @@ describe("ACCESS_TOKENS allow", () => {
     );
   });
 
+  it("validates mixed wildcard entries", () => {
+    expect(() => authorize(withAllow(["*", 123]), tokenHeaders())).toThrowError(
+      /must contain strings/
+    );
+    expect(() =>
+      authorize(withAllow(["*", "ark"]), tokenHeaders())
+    ).toThrowError(/must use "\*" alone/);
+  });
+
+  it("requires unique non-empty names", () => {
+    const missing = {
+      ACCESS_TOKENS: JSON.stringify([{ token: "t" }])
+    };
+    expect(() => authorize(missing, tokenHeaders())).toThrowError(
+      /name is missing/
+    );
+
+    const duplicate = {
+      ACCESS_TOKENS: JSON.stringify([
+        { name: "client", token: "t" },
+        { name: "client", token: "u" }
+      ])
+    };
+    expect(() => authorize(duplicate, tokenHeaders())).toThrowError(
+      /name is duplicated/
+    );
+  });
+
   it("trims whitespace around token entries", () => {
     const env: GatewayEnv = {
       ACCESS_TOKENS: JSON.stringify([{ name: "client", token: "  t \n" }])

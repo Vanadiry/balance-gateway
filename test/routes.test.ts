@@ -151,6 +151,17 @@ describe("GET /v1/balance", () => {
     expect(mock).toHaveBeenCalledTimes(1);
   });
 
+  it("accepts multiple repeated target parameters", async () => {
+    const mock = vi.fn(async () => Response.json(deepseekBody));
+    vi.stubGlobal("fetch", mock);
+
+    const response = await get("/v1/balance?target=DeepSeek&target=deepseek");
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.deepseek).toEqual({ kind: "money", balance: 6.22 });
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
   it("merges auth into the upstream call", async () => {
     const mock = vi.fn(async () => Response.json(deepseekBody));
     vi.stubGlobal("fetch", mock);
@@ -178,7 +189,7 @@ describe("GET /v1/balance", () => {
 
     expect(response.status).toBe(200);
     expect(body._errors.glm).toMatchObject({ code: "CONFIG_ERROR" });
-    expect(body._errors.glm?.message).toContain("GLM_KEY");
+    expect(body._errors.glm?.message).not.toContain("GLM_KEY");
     expect(mock).not.toHaveBeenCalled();
   });
 
@@ -267,6 +278,27 @@ describe("GET /v1/balance/raw", () => {
       status: 401
     });
   });
+
+  it("supports POST requests", async () => {
+    stubUpstream(deepseekBody);
+
+    const response = await app.request(
+      "/v1/balance/raw",
+      {
+        method: "POST",
+        headers: {
+          "X-Gateway-Token": TOKEN,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ target: ["deepseek"] })
+      },
+      baseEnv()
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(200);
+    expect(body.deepseek).toEqual(deepseekBody);
+  });
 });
 
 describe("POST /v1/balance", () => {
@@ -332,6 +364,63 @@ describe("POST /v1/balance", () => {
     expect(response.status).toBe(400);
     expect(body.error.code).toBe("BAD_REQUEST");
   });
+
+  it("rejects a JSON null body", async () => {
+    const response = await app.request(
+      "/v1/balance",
+      {
+        method: "POST",
+        headers: {
+          "X-Gateway-Token": TOKEN,
+          "content-type": "application/json"
+        },
+        body: "null"
+      },
+      baseEnv()
+    );
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("BAD_REQUEST");
+  });
+
+  it("rejects a non-JSON content type", async () => {
+    const response = await app.request(
+      "/v1/balance",
+      {
+        method: "POST",
+        headers: {
+          "X-Gateway-Token": TOKEN,
+          "content-type": "text/plain"
+        },
+        body: '{"target":"deepseek"}'
+      },
+      baseEnv()
+    );
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("BAD_REQUEST");
+  });
+
+  it("rejects an oversized body", async () => {
+    const response = await app.request(
+      "/v1/balance",
+      {
+        method: "POST",
+        headers: {
+          "X-Gateway-Token": TOKEN,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ target: "a".repeat(20 * 1024) })
+      },
+      baseEnv()
+    );
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("BAD_REQUEST");
+  });
 });
 
 describe("gateway auth", () => {
@@ -368,6 +457,25 @@ describe("gateway auth", () => {
     expect(response.status).toBe(503);
     expect(body.error.code).toBe("CONFIG_ERROR");
   });
+
+  it("hides instances not allowed for access tokens", async () => {
+    const response = await app.request(
+      "/v1/balance?target=glm",
+      { headers: { "X-Gateway-Token": "client-token" } },
+      baseEnv({
+        GATEWAY_TOKEN: undefined,
+        ACCESS_TOKENS: JSON.stringify([
+          { name: "client", token: "client-token", allow: ["deepseek"] }
+        ])
+      })
+    );
+    const body = (await response.json()) as {
+      _errors: Record<string, { code: string; message: string }>;
+    };
+
+    expect(body._errors.glm?.code).toBe("TARGET_NOT_FOUND");
+    expect(body._errors.glm?.message).not.toContain("Token cannot access");
+  });
 });
 
 describe("rate limiting", () => {
@@ -393,6 +501,61 @@ describe("rate limiting", () => {
 
     expect(response.status).toBe(200);
     expect(console.warn).toHaveBeenCalled();
+  });
+
+  it("rate limits invalid gateway tokens", async () => {
+    const response = await app.request(
+      "/v1/balance?target=deepseek",
+      { headers: { "X-Gateway-Token": "wrong" } },
+      baseEnv({
+        RATE_LIMITER: namespace({ allowed: false, retryAfter: 5 })
+      })
+    );
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(429);
+    expect(body.error.code).toBe("RATE_LIMITED");
+    expect(response.headers.get("retry-after")).toBe("5");
+  });
+
+  it("returns 404 without consuming the rate limit for unknown /v1 paths", async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error("should not be called");
+    });
+    const limiter = {
+      idFromName: () => "id",
+      get: () => ({ fetch })
+    } as unknown as DurableObjectNamespace;
+
+    const response = await get(
+      "/v1/unknown",
+      baseEnv({ RATE_LIMITER: limiter })
+    );
+
+    expect(response.status).toBe(404);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("does not consume the rate limit for HEAD requests", async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error("should not be called");
+    });
+    const limiter = {
+      idFromName: () => "id",
+      get: () => ({ fetch })
+    } as unknown as DurableObjectNamespace;
+
+    const response = await app.request(
+      "/v1/balance?target=deepseek",
+      {
+        method: "HEAD",
+        headers: { "X-Gateway-Token": TOKEN }
+      },
+      baseEnv({ RATE_LIMITER: limiter })
+    );
+
+    expect(response.status).not.toBe(200);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

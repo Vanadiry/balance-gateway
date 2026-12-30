@@ -72,10 +72,28 @@ describe("deepseek preset", () => {
 
   it("rejects an unexpected response shape", () => {
     expect(() => deepseek.parse("{}")).toThrowError(/balance_infos/);
-    try {
-      deepseek.parse("not json");
-    } catch (error) {
-      expect(error).toMatchObject({ code: "PARSE_ERROR" });
+    for (const body of ["not json", "null"]) {
+      try {
+        deepseek.parse(body);
+        throw new Error("expected parse to fail");
+      } catch (error) {
+        expect(error).toMatchObject({ code: "PARSE_ERROR" });
+      }
+    }
+  });
+
+  it("rejects non-decimal balance strings", () => {
+    for (const balance of ["0x10", "1e3", "1,234.56", ""]) {
+      try {
+        deepseek.parse(
+          JSON.stringify({
+            balance_infos: [{ currency: "CNY", total_balance: balance }]
+          })
+        );
+        throw new Error("expected parse to fail");
+      } catch (error) {
+        expect(error).toMatchObject({ code: "PARSE_ERROR" });
+      }
     }
   });
 });

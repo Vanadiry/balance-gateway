@@ -85,6 +85,58 @@ describe("opencode-go preset", () => {
     expect(parsed).toMatchObject({ kind: "quota", balance: 0.98 });
   });
 
+  it("treats rate-limited windows without percent as exhausted", () => {
+    const body = JSON.stringify({
+      usage: {
+        rolling: {
+          status: "rate-limited",
+          resetsAt: "2026-12-29T19:07:54.000Z"
+        },
+        weekly: {
+          status: "ok",
+          percent: 0,
+          resetsAt: "2027-01-04T00:00:00.000Z"
+        },
+        monthly: {
+          status: "ok",
+          percent: 0,
+          resetsAt: "2027-01-29T09:02:35.000Z"
+        }
+      }
+    });
+
+    expect(opencodeGo.parse(body)).toMatchObject({
+      kind: "quota",
+      balance: 1,
+      detail: { rolling: { balance: 0 } }
+    });
+  });
+
+  it("rejects invalid reset times", () => {
+    const body = JSON.stringify({
+      usage: {
+        rolling: { status: "ok", percent: 0, resetsAt: "not-a-date" },
+        weekly: {
+          status: "ok",
+          percent: 0,
+          resetsAt: "2027-01-04T00:00:00.000Z"
+        },
+        monthly: {
+          status: "ok",
+          percent: 0,
+          resetsAt: "2027-01-29T09:02:35.000Z"
+        }
+      }
+    });
+
+    try {
+      opencodeGo.parse(body);
+      throw new Error("expected parse to fail");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "PARSE_ERROR" });
+    }
+  });
+
   it("rejects unexpected response shapes with PARSE_ERROR", () => {
     for (const body of [
       "not json",

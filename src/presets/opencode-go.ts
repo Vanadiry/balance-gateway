@@ -4,8 +4,8 @@ import type { Preset, UnifiedWindow } from "../types";
 import {
   asRecord,
   parseJsonObject,
+  readIsoDateString,
   readNumber,
-  readString,
   remainingRatio
 } from "./types";
 
@@ -14,9 +14,14 @@ function parseWindow(
   name: string
 ): UnifiedWindow {
   const value = asRecord(usage[name], `usage.${name}`);
+  const status = typeof value.status === "string" ? value.status : undefined;
+  const percent =
+    value.percent === undefined && status === "rate-limited"
+      ? 100
+      : readNumber(value.percent, `usage.${name}.percent`);
   return {
-    balance: remainingRatio(readNumber(value.percent, `usage.${name}.percent`)),
-    resetsAt: readString(value.resetsAt, `usage.${name}.resetsAt`)
+    balance: remainingRatio(percent),
+    resetsAt: readIsoDateString(value.resetsAt, `usage.${name}.resetsAt`)
   };
 }
 

@@ -9,7 +9,7 @@ import { allowRequest, type RateLimitResult } from "./rate-limit";
 import { resolveTargets } from "./targets";
 import type { GatewayEnv } from "./types";
 
-export const VERSION = "2.0.0";
+export const VERSION = "2.0.1";
 
 const MAX_REQUEST_BYTES = 16 * 1024;
 const BALANCE_PATHS = new Set(["/v1/balance", "/v1/balance/raw"]);

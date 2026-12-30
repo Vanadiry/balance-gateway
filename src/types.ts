@@ -11,22 +11,10 @@ export interface GatewayEnv {
   [key: string]: unknown;
 }
 
-export interface AuthConfig {
-  scheme: string;
-  [key: string]: unknown;
-}
-
 export interface InstanceConfig {
   id: string;
-  enabled: boolean;
-  endpoint: string;
-  method: "GET" | "POST";
-  query: Record<string, string>;
-  headers: Record<string, string>;
-  body?: string;
-  auth: AuthConfig;
-  timeoutMs: number;
-  allowPrivate: boolean;
+  preset: string;
+  secrets: Record<string, string>;
 }
 
 export interface GatewayConfig {
@@ -34,29 +22,45 @@ export interface GatewayConfig {
   instances: InstanceConfig[];
 }
 
+export interface UnifiedWindow {
+  balance: number;
+  resetsAt: string;
+}
+
+export interface MoneyBalance {
+  kind: "money";
+  balance: number;
+}
+
+export interface QuotaBalance {
+  kind: "quota";
+  balance: number;
+  detail: {
+    rolling: UnifiedWindow;
+    weekly: UnifiedWindow;
+    monthly: UnifiedWindow;
+  };
+}
+
+export type UnifiedBalance = MoneyBalance | QuotaBalance;
+
+export interface PresetContext {
+  secrets: Record<string, string>;
+  now: Date;
+}
+
+export interface Preset {
+  name: string;
+  secretSlots: readonly string[];
+  build(context: PresetContext): PreparedRequest | Promise<PreparedRequest>;
+  parse(body: string): UnifiedBalance;
+}
+
 export interface PreparedRequest {
   method: "GET" | "POST";
   url: URL;
   headers: Record<string, string>;
   body?: string;
-}
-
-export interface AuthResult {
-  headers?: Record<string, string>;
-  query?: Record<string, string>;
-}
-
-export interface AuthContext {
-  request: PreparedRequest;
-  config: AuthConfig;
-  env: GatewayEnv;
-  now: Date;
-}
-
-export interface AuthScheme {
-  name: string;
-  validate(config: AuthConfig): void;
-  sign(context: AuthContext): Promise<AuthResult>;
 }
 
 export interface RawResponse {
@@ -68,9 +72,9 @@ export type ErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "TARGET_NOT_FOUND"
-  | "DISABLED"
   | "BAD_REQUEST"
   | "CONFIG_ERROR"
+  | "PARSE_ERROR"
   | "UPSTREAM_ERROR"
   | "TIMEOUT"
   | "RATE_LIMITED"

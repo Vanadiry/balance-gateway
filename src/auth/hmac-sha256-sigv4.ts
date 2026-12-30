@@ -1,6 +1,4 @@
 import { GatewayError } from "../errors";
-import { resolveSecrets } from "../secrets";
-import type { AuthScheme } from "../types";
 
 const DEFAULT_AUTHORIZATION_HEADER = "Authorization";
 const DEFAULT_ALGORITHM_LABEL = "HMAC-SHA256";
@@ -185,60 +183,3 @@ export async function signSigV4(input: SigV4Input): Promise<SigV4Output> {
     }
   };
 }
-
-function requireString(config: Record<string, unknown>, name: string): void {
-  if (
-    typeof config[name] !== "string" ||
-    (config[name] as string).length === 0
-  ) {
-    throw new Error(`hmac-sha256-sigv4 requires ${name}`);
-  }
-}
-
-export const hmacSha256SigV4: AuthScheme = {
-  name: "hmac-sha256-sigv4",
-
-  validate(config) {
-    for (const name of ["accessKey", "secretKey", "region", "service"]) {
-      requireString(config, name);
-    }
-    for (const name of [
-      "dateHeader",
-      "algorithmLabel",
-      "authorizationHeader",
-      "scopeTerminator"
-    ]) {
-      if (config[name] !== undefined && typeof config[name] !== "string") {
-        throw new Error(`${name} is not a string`);
-      }
-    }
-    if (config.signedHeaders !== undefined) {
-      if (
-        !Array.isArray(config.signedHeaders) ||
-        config.signedHeaders.some((name) => typeof name !== "string")
-      ) {
-        throw new Error("signedHeaders is not a string array");
-      }
-    }
-  },
-
-  async sign({ request, config, env, now }) {
-    const result = await signSigV4({
-      method: request.method,
-      url: request.url,
-      headers: request.headers,
-      body: request.body,
-      accessKeyId: resolveSecrets(config.accessKey as string, env),
-      secretKey: resolveSecrets(config.secretKey as string, env),
-      region: config.region as string,
-      service: config.service as string,
-      now,
-      dateHeader: config.dateHeader as string | undefined,
-      signedHeaders: config.signedHeaders as string[] | undefined,
-      algorithmLabel: config.algorithmLabel as string | undefined,
-      authorizationHeader: config.authorizationHeader as string | undefined,
-      scopeTerminator: config.scopeTerminator as string | undefined
-    });
-    return { headers: result.headers };
-  }
-};

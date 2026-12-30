@@ -1,6 +1,3 @@
-import { resolveSecrets } from "../secrets";
-import type { AuthScheme } from "../types";
-
 const DEFAULT_ACCESS_KEY_PARAM = "AccessKeyId";
 const DEFAULT_FORMAT_PARAM = "Format";
 const DEFAULT_NONCE_PARAM = "SignatureNonce";
@@ -83,60 +80,3 @@ export async function signRpcHmacSha1(
 
   return { ...params, [signatureParam]: signature };
 }
-
-function requireString(config: Record<string, unknown>, name: string): void {
-  if (
-    typeof config[name] !== "string" ||
-    (config[name] as string).length === 0
-  ) {
-    throw new Error(`rpc-hmac-sha1 requires ${name}`);
-  }
-}
-
-export const rpcHmacSha1: AuthScheme = {
-  name: "rpc-hmac-sha1",
-
-  validate(config) {
-    requireString(config, "accessKey");
-    requireString(config, "secretKey");
-    for (const name of [
-      "format",
-      "timestampParam",
-      "nonceParam",
-      "signatureParam",
-      "accessKeyParam",
-      "formatParam"
-    ]) {
-      if (config[name] !== undefined && typeof config[name] !== "string") {
-        throw new Error(`${name} is not a string`);
-      }
-    }
-  },
-
-  async sign({ request, config, env, now }) {
-    const accessKeyId = resolveSecrets(config.accessKey as string, env);
-    const accessKeySecret = resolveSecrets(config.secretKey as string, env);
-
-    const params: Record<string, string> = {};
-    for (const [name, value] of request.url.searchParams) {
-      params[name] = value;
-    }
-
-    const signed = await signRpcHmacSha1({
-      method: request.method,
-      params,
-      accessKeyId,
-      accessKeySecret,
-      timestamp: now.toISOString().replace(/\.\d{3}Z$/, "Z"),
-      nonce: crypto.randomUUID(),
-      format: typeof config.format === "string" ? config.format : "JSON",
-      timestampParam: config.timestampParam as string | undefined,
-      nonceParam: config.nonceParam as string | undefined,
-      signatureParam: config.signatureParam as string | undefined,
-      accessKeyParam: config.accessKeyParam as string | undefined,
-      formatParam: config.formatParam as string | undefined
-    });
-
-    return { query: signed };
-  }
-};

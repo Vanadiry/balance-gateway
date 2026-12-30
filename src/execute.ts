@@ -1,38 +1,26 @@
-import { getAuthScheme } from "./auth/index";
+import { GatewayError } from "./errors";
 import { sendRequest } from "./http";
-import { buildRequest } from "./request";
+import { getPreset } from "./presets/index";
+import { resolveInstanceSecrets } from "./secrets";
 import type { GatewayEnv, InstanceConfig, RawResponse } from "./types";
 
-function hasHeader(headers: Record<string, string>, name: string): boolean {
-  return Object.keys(headers).some((key) => key.toLowerCase() === name);
-}
+const DEFAULT_TIMEOUT_MS = 8000;
 
 export async function execute(
   instance: InstanceConfig,
   env: GatewayEnv
 ): Promise<RawResponse> {
-  const request = buildRequest(instance, env);
-  const scheme = getAuthScheme(instance.auth.scheme);
-  const result = await scheme.sign({
-    request,
-    config: instance.auth,
-    env,
-    now: new Date()
-  });
-
-  for (const [name, value] of Object.entries(result.headers ?? {})) {
-    request.headers[name] = value;
-  }
-  for (const [name, value] of Object.entries(result.query ?? {})) {
-    request.url.searchParams.set(name, value);
+  const preset = getPreset(instance.preset);
+  if (!preset) {
+    throw new GatewayError(
+      "CONFIG_ERROR",
+      `unknown preset: ${instance.preset}`,
+      503
+    );
   }
 
-  if (
-    request.method === "POST" &&
-    !hasHeader(request.headers, "content-type")
-  ) {
-    request.headers["content-type"] = "application/json";
-  }
+  const secrets = resolveInstanceSecrets(instance, env);
+  const request = await preset.build({ secrets, now: new Date() });
 
   return sendRequest(
     {
@@ -41,6 +29,6 @@ export async function execute(
       headers: request.headers,
       body: request.body
     },
-    instance.timeoutMs
+    DEFAULT_TIMEOUT_MS
   );
 }

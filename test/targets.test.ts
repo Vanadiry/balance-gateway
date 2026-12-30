@@ -8,35 +8,29 @@ const config = parseConfig({
   instances: [
     {
       id: "ok",
-      endpoint: "https://ok.example.com/balance",
-      auth: { scheme: "bearer", token: "{{OK_KEY}}" }
+      preset: "deepseek",
+      secrets: { token: "OK_KEY" }
     },
     {
       id: "missing",
-      endpoint: "https://missing.example.com/balance",
-      auth: { scheme: "bearer", token: "{{MISSING_KEY}}" }
-    },
-    {
-      id: "off",
-      enabled: false,
-      endpoint: "https://off.example.com/balance",
-      auth: { scheme: "bearer", token: "{{OK_KEY}}" }
+      preset: "deepseek",
+      secrets: { token: "MISSING_KEY" }
     },
     {
       id: "restricted",
-      endpoint: "https://restricted.example.com/balance",
-      auth: { scheme: "bearer", token: "{{OK_KEY}}" }
+      preset: "deepseek",
+      secrets: { token: "OK_KEY" }
     }
   ]
 });
 
-const grant: AccessGrant = { name: "test", allow: ["ok", "missing", "off"] };
+const grant: AccessGrant = { name: "test", allow: ["ok", "missing"] };
 const env: GatewayEnv = { OK_KEY: "x" };
 
 describe("resolveTargets", () => {
   it("keeps instances with credentials and reports the rest", () => {
     const result = resolveTargets(
-      ["ok", "missing", "off", "restricted", "nope"],
+      ["ok", "missing", "restricted", "nope"],
       config,
       grant,
       env
@@ -44,17 +38,31 @@ describe("resolveTargets", () => {
 
     expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
     expect(result.errors.ok).toBeUndefined();
-    expect(result.errors.missing).toMatchObject({ code: "DISABLED" });
+    expect(result.errors.missing).toMatchObject({ code: "CONFIG_ERROR" });
     expect(result.errors.missing?.message).toContain("MISSING_KEY");
-    expect(result.errors.off).toMatchObject({ code: "DISABLED" });
     expect(result.errors.restricted).toMatchObject({ code: "FORBIDDEN" });
     expect(result.errors.nope).toMatchObject({ code: "TARGET_NOT_FOUND" });
   });
 
-  it("does not disable an instance when its secret is set", () => {
+  it("does not report an error when the secret is set", () => {
     const result = resolveTargets(["ok"], config, grant, { OK_KEY: "set" });
 
     expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
+    expect(result.errors).toEqual({});
+  });
+
+  it("supports multiple instances using the same preset", () => {
+    const result = resolveTargets(
+      ["ok", "restricted"],
+      config,
+      { name: "all", allow: "*" },
+      env
+    );
+
+    expect(result.instances.map((instance) => instance.id)).toEqual([
+      "ok",
+      "restricted"
+    ]);
     expect(result.errors).toEqual({});
   });
 
@@ -65,22 +73,5 @@ describe("resolveTargets", () => {
     expect(JSON.parse(JSON.stringify(result.errors))).toHaveProperty(
       "__proto__"
     );
-  });
-
-  it("ignores placeholders outside query, headers, body and auth", () => {
-    const scoped = parseConfig({
-      instances: [
-        {
-          id: "ok",
-          endpoint: "https://ok.example.com/{{NOT_SET}}",
-          auth: { scheme: "bearer", token: "{{OK_KEY}}" }
-        }
-      ]
-    });
-
-    const result = resolveTargets(["ok"], scoped, grant, env);
-
-    expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
-    expect(result.errors).toEqual({});
   });
 });

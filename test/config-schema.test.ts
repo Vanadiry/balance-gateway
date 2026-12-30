@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import config from "../config.json";
 import schema from "../config.schema.json";
-import { listAuthSchemes } from "../src/auth/index";
 import { ID_PATTERN } from "../src/ids";
+import { listPresets } from "../src/presets/index";
 import { validate } from "./schema-validator";
 
 type Dict = Record<string, unknown>;
@@ -17,7 +17,6 @@ function dig(value: unknown, ...keys: string[]): unknown {
 }
 
 const instanceSchema = dig(schema, "properties", "instances", "items") as Dict;
-const authSchema = dig(instanceSchema, "properties", "auth") as Dict;
 
 function cloneConfig(): Dict {
   return JSON.parse(JSON.stringify(config)) as Dict;
@@ -35,27 +34,37 @@ describe("config schema", () => {
 
   it("rejects unknown instance fields", () => {
     const broken = cloneConfig();
-    firstInstance(broken).label = "DeepSeek";
+    firstInstance(broken).endpoint = "https://example.com";
+    firstInstance(broken).auth = { scheme: "bearer" };
 
     expect(validate(schema as Dict, broken).join("\n")).toContain(
       "not allowed"
     );
   });
 
-  it("rejects a missing endpoint", () => {
+  it("rejects a missing preset", () => {
     const broken = cloneConfig();
-    delete firstInstance(broken).endpoint;
+    delete firstInstance(broken).preset;
 
     expect(validate(schema as Dict, broken).join("\n")).toContain(
-      "endpoint: required"
+      "preset: required"
     );
   });
 
-  it("rejects a scheme that is not registered", () => {
+  it("rejects a preset that is not registered", () => {
     const broken = cloneConfig();
-    (firstInstance(broken).auth as Dict).scheme = "cookie";
+    firstInstance(broken).preset = "cookie";
 
     expect(validate(schema as Dict, broken).join("\n")).toContain("not one of");
+  });
+
+  it("rejects a preset missing required secrets", () => {
+    const broken = cloneConfig();
+    firstInstance(broken).secrets = {};
+
+    expect(validate(schema as Dict, broken).join("\n")).toContain(
+      "secrets.token: required"
+    );
   });
 
   it("rejects an out-of-range rate limit", () => {
@@ -65,10 +74,15 @@ describe("config schema", () => {
     expect(validate(schema as Dict, broken).join("\n")).toContain("below 1");
   });
 
-  it("lists every registered auth scheme", () => {
-    const values = dig(authSchema, "properties", "scheme", "enum") as string[];
+  it("lists every registered preset", () => {
+    const values = dig(
+      instanceSchema,
+      "properties",
+      "preset",
+      "enum"
+    ) as string[];
 
-    expect([...values].sort()).toEqual([...listAuthSchemes()].sort());
+    expect([...values].sort()).toEqual([...listPresets()].sort());
   });
 
   it("uses the same id pattern as the runtime", () => {

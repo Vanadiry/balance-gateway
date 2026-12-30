@@ -6,8 +6,16 @@ describe("normalizeTargets", () => {
     expect(normalizeTargets([" ark ", "", " ali "])).toEqual(["ark", "ali"]);
   });
 
-  it("removes duplicates", () => {
-    expect(normalizeTargets(["ark", "ark", "ali"])).toEqual(["ark", "ali"]);
+  it("splits comma separated values", () => {
+    expect(normalizeTargets(["ark,ali", "glm", "ark,ark"])).toEqual([
+      "ark",
+      "ali",
+      "glm"
+    ]);
+  });
+
+  it("lowercases values and removes duplicates", () => {
+    expect(normalizeTargets(["ARK", "Ark,ark", "ALI"])).toEqual(["ark", "ali"]);
   });
 
   it("keeps order", () => {
@@ -16,7 +24,7 @@ describe("normalizeTargets", () => {
 
   it("returns an empty array for empty input", () => {
     expect(normalizeTargets([])).toEqual([]);
-    expect(normalizeTargets(["", " "])).toEqual([]);
+    expect(normalizeTargets(["", " ", ","])).toEqual([]);
   });
 
   it("accepts up to the target limit", () => {
@@ -42,11 +50,11 @@ describe("normalizeTargets", () => {
 
   it("rejects targets that do not match the id format", () => {
     for (const value of [
+      "_errors",
       "__proto__",
-      "Ark",
-      "ark_1",
       "-ark",
       "ark.json",
+      "ark json",
       "a".repeat(64)
     ]) {
       expect(() => normalizeTargets([value])).toThrow(/target must match/);
@@ -54,6 +62,8 @@ describe("normalizeTargets", () => {
   });
 
   it("accepts ids at the format boundary", () => {
-    expect(normalizeTargets(["a", "a-1", "a".repeat(63)])).toHaveLength(3);
+    expect(
+      normalizeTargets(["a", "a-1", "ark_1", "a".repeat(63)])
+    ).toHaveLength(4);
   });
 });

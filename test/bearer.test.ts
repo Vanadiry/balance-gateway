@@ -1,21 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { bearer } from "../src/auth/bearer";
-import { parseConfig } from "../src/config";
+import { bearerHeaders } from "../src/auth/bearer";
 import { execute } from "../src/execute";
+import { deepseek } from "../src/presets/deepseek";
+import { glm } from "../src/presets/glm";
 import type { GatewayEnv, InstanceConfig } from "../src/types";
 
 const env: GatewayEnv = { DEEPSEEK_KEY: "sk-test" };
 
 const instance: InstanceConfig = {
   id: "deepseek",
-  enabled: true,
-  endpoint: "https://api.deepseek.com/user/balance",
-  method: "GET",
-  query: {},
-  headers: {},
-  auth: { scheme: "bearer", token: "{{DEEPSEEK_KEY}}" },
-  timeoutMs: 1000,
-  allowPrivate: false
+  preset: "deepseek",
+  secrets: { token: "DEEPSEEK_KEY" }
 };
 
 function stubFetch(body: unknown) {
@@ -39,69 +34,71 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("bearer scheme", () => {
-  it("puts the token in the authorization header", async () => {
-    const mock = stubFetch({ is_available: true });
-
-    await execute(instance, env);
-
-    const [, init] = firstCall(mock);
-    expect(init.headers).toMatchObject({ Authorization: "Bearer sk-test" });
+describe("bearerHeaders", () => {
+  it("puts the token in the authorization header", () => {
+    expect(bearerHeaders("sk-test")).toEqual({
+      Authorization: "Bearer sk-test"
+    });
   });
 
-  it("supports a custom header and prefix", async () => {
-    const mock = stubFetch({});
-
-    await execute(
-      {
-        ...instance,
-        auth: {
-          scheme: "bearer",
-          token: "{{DEEPSEEK_KEY}}",
-          header: "X-Api-Key",
-          prefix: ""
-        }
-      },
-      env
-    );
-
-    const [, init] = firstCall(mock);
-    expect(init.headers).toMatchObject({ "X-Api-Key": "sk-test" });
-  });
-
-  it("rejects a missing token", () => {
-    expect(() => bearer.validate({ scheme: "bearer" })).toThrow(
-      /requires token/
-    );
+  it("supports a custom header and prefix", () => {
+    expect(bearerHeaders("sk-test", "X-Api-Key", "")).toEqual({
+      "X-Api-Key": "sk-test"
+    });
   });
 });
 
-describe("config with bearer", () => {
-  it("accepts a bearer instance", () => {
-    const config = parseConfig({
-      instances: [
-        {
-          id: "deepseek",
-          endpoint: "https://api.deepseek.com/user/balance",
-          auth: { scheme: "bearer", token: "{{DEEPSEEK_KEY}}" }
-        }
-      ]
-    });
+describe("deepseek preset", () => {
+  it("sends a bearer request to the balance endpoint", async () => {
+    const mock = stubFetch({ balance_infos: [] });
 
-    expect(config.instances[0]!.auth.scheme).toBe("bearer");
+    await execute(instance, env);
+
+    const [url, init] = firstCall(mock);
+    expect(url).toBe("https://api.deepseek.com/user/balance");
+    expect(init.headers).toMatchObject({ Authorization: "Bearer sk-test" });
   });
 
-  it("rejects bearer without token", () => {
-    expect(() =>
-      parseConfig({
-        instances: [
-          {
-            id: "a",
-            endpoint: "https://relay.example.com",
-            auth: { scheme: "bearer" }
-          }
-        ]
-      })
-    ).toThrow(/requires token/);
+  it("parses the total balance as a number", () => {
+    expect(
+      deepseek.parse(
+        JSON.stringify({
+          is_available: true,
+          balance_infos: [{ currency: "CNY", total_balance: "6.22" }]
+        })
+      )
+    ).toEqual({ kind: "money", balance: 6.22 });
+  });
+
+  it("rejects an unexpected response shape", () => {
+    expect(() => deepseek.parse("{}")).toThrowError(/balance_infos/);
+    try {
+      deepseek.parse("not json");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "PARSE_ERROR" });
+    }
+  });
+});
+
+describe("glm preset", () => {
+  it("builds the request with a bearer header", async () => {
+    const request = await glm.build({
+      secrets: { token: "glm-key" },
+      now: new Date()
+    });
+
+    expect(request.url.toString()).toBe(
+      "https://open.bigmodel.cn/api/biz/account/query-customer-account-report"
+    );
+    expect(request.headers).toEqual({ Authorization: "Bearer glm-key" });
+  });
+
+  it("parses availableBalance as a number", () => {
+    expect(
+      glm.parse(JSON.stringify({ data: { availableBalance: "3.5" } }))
+    ).toEqual({
+      kind: "money",
+      balance: 3.5
+    });
   });
 });

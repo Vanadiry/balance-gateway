@@ -2,27 +2,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalQuery,
   percentEncode,
-  rpcHmacSha1,
   signRpcHmacSha1
 } from "../src/auth/rpc-hmac-sha1";
-import { parseConfig } from "../src/config";
 import { execute } from "../src/execute";
+import { ali } from "../src/presets/ali";
 import type { GatewayEnv, InstanceConfig } from "../src/types";
 
 const instance: InstanceConfig = {
   id: "ali",
-  enabled: true,
-  endpoint: "https://business.aliyuncs.com/",
-  method: "GET",
-  query: { Action: "QueryAccountBalance", Version: "2017-12-14" },
-  headers: {},
-  auth: {
-    scheme: "rpc-hmac-sha1",
-    accessKey: "{{ALI_AK}}",
-    secretKey: "{{ALI_SK}}"
-  },
-  timeoutMs: 1000,
-  allowPrivate: false
+  preset: "ali",
+  secrets: { accessKey: "ALI_AK", secretKey: "ALI_SK" }
 };
 
 const env: GatewayEnv = { ALI_AK: "ak", ALI_SK: "sk" };
@@ -113,7 +102,7 @@ describe("rpc-hmac-sha1 signature", () => {
   });
 });
 
-describe("rpc-hmac-sha1 scheme", () => {
+describe("ali preset", () => {
   it("signs the request query", async () => {
     const mock = stubFetch({ Code: "200" });
 
@@ -133,35 +122,16 @@ describe("rpc-hmac-sha1 scheme", () => {
     expect(query.get("SignatureNonce")).toMatch(/^[0-9a-f-]{36}$/);
   });
 
-  it("fails when a referenced secret is missing", async () => {
+  it("fails when credentials are missing", async () => {
     stubFetch({});
     await expect(execute(instance, {})).rejects.toMatchObject({
       code: "CONFIG_ERROR"
     });
   });
 
-  it("rejects missing credentials", () => {
-    expect(() => rpcHmacSha1.validate({ scheme: "rpc-hmac-sha1" })).toThrow(
-      /requires accessKey/
-    );
-    expect(() =>
-      rpcHmacSha1.validate({ scheme: "rpc-hmac-sha1", accessKey: "ak" })
-    ).toThrow(/requires secretKey/);
-  });
-});
-
-describe("config with rpc-hmac-sha1", () => {
-  it("rejects missing credentials", () => {
-    expect(() =>
-      parseConfig({
-        instances: [
-          {
-            id: "ali",
-            endpoint: "https://business.aliyuncs.com/",
-            auth: { scheme: "rpc-hmac-sha1", accessKey: "{{ALI_AK}}" }
-          }
-        ]
-      })
-    ).toThrow(/requires secretKey/);
+  it("parses Data.AvailableAmount", () => {
+    expect(
+      ali.parse(JSON.stringify({ Data: { AvailableAmount: "17.80" } }))
+    ).toEqual({ kind: "money", balance: 17.8 });
   });
 });

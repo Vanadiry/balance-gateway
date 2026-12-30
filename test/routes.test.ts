@@ -24,6 +24,12 @@ function baseEnv(overrides: Partial<GatewayEnv> = {}): GatewayEnv {
   return {
     GATEWAY_TOKEN: TOKEN,
     DEEPSEEK_KEY: "deepseek-key",
+    GLM_KEY: "glm-key",
+    ARK_AK: "ark-ak",
+    ARK_SK: "ark-sk",
+    ALI_AK: "ali-ak",
+    ALI_SK: "ali-sk",
+    OPENCODE_GO_KEY: "oc-key",
     RATE_LIMITER: namespace({ allowed: true }),
     ...overrides
   };
@@ -42,6 +48,38 @@ function stubUpstream(body: unknown, status = 200): void {
     vi.fn(async () => Response.json(body, { status }))
   );
 }
+
+const deepseekBody = {
+  is_available: true,
+  balance_infos: [
+    {
+      currency: "CNY",
+      total_balance: "6.22",
+      granted_balance: "0.00",
+      topped_up_balance: "6.22"
+    }
+  ]
+};
+
+const opencodeBody = {
+  usage: {
+    rolling: {
+      status: "ok",
+      percent: 0,
+      resetsAt: "2026-12-29T19:07:54.000Z"
+    },
+    weekly: {
+      status: "ok",
+      percent: 1,
+      resetsAt: "2027-01-04T00:00:00.000Z"
+    },
+    monthly: {
+      status: "ok",
+      percent: 0,
+      resetsAt: "2027-01-29T09:02:35.000Z"
+    }
+  }
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -64,20 +102,57 @@ describe("healthz", () => {
 });
 
 describe("GET /v1/balance", () => {
-  it("returns the upstream body under the instance id", async () => {
-    stubUpstream({ is_available: true, balance_infos: [] });
+  it("returns a unified money balance under the instance id", async () => {
+    stubUpstream(deepseekBody);
 
     const response = await get("/v1/balance?target=deepseek");
     const body = (await response.json()) as Record<string, unknown>;
 
     expect(response.status).toBe(200);
-    expect(body.deepseek).toEqual({ is_available: true, balance_infos: [] });
+    expect(body.deepseek).toEqual({ kind: "money", balance: 6.22 });
     expect(body._errors).toEqual({});
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
-  it("merges query, headers and auth into one upstream call", async () => {
-    const mock = vi.fn(async () => Response.json({ ok: true }));
+  it("returns a unified quota balance", async () => {
+    stubUpstream(opencodeBody);
+
+    const response = await get("/v1/balance?target=opencode-go");
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body["opencode-go"]).toEqual({
+      kind: "quota",
+      balance: 1,
+      detail: {
+        rolling: {
+          balance: 1,
+          resetsAt: "2026-12-29T19:07:54.000Z"
+        },
+        weekly: {
+          balance: 0.99,
+          resetsAt: "2027-01-04T00:00:00.000Z"
+        },
+        monthly: {
+          balance: 1,
+          resetsAt: "2027-01-29T09:02:35.000Z"
+        }
+      }
+    });
+  });
+
+  it("accepts comma separated and case-insensitive targets", async () => {
+    const mock = vi.fn(async () => Response.json(deepseekBody));
+    vi.stubGlobal("fetch", mock);
+
+    const response = await get("/v1/balance?target=DeepSeek,deepseek");
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(body.deepseek).toEqual({ kind: "money", balance: 6.22 });
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("merges auth into the upstream call", async () => {
+    const mock = vi.fn(async () => Response.json(deepseekBody));
     vi.stubGlobal("fetch", mock);
 
     await get("/v1/balance?target=deepseek");
@@ -89,7 +164,7 @@ describe("GET /v1/balance", () => {
     });
   });
 
-  it("reports a missing secret as DISABLED without calling upstream", async () => {
+  it("reports a missing secret as CONFIG_ERROR without calling upstream", async () => {
     const mock = vi.fn(async () => Response.json({}));
     vi.stubGlobal("fetch", mock);
 
@@ -102,25 +177,38 @@ describe("GET /v1/balance", () => {
     };
 
     expect(response.status).toBe(200);
-    expect(body._errors.glm).toMatchObject({ code: "DISABLED" });
+    expect(body._errors.glm).toMatchObject({ code: "CONFIG_ERROR" });
     expect(body._errors.glm?.message).toContain("GLM_KEY");
     expect(mock).not.toHaveBeenCalled();
   });
 
-  it("forwards a non-2xx upstream body and records the status", async () => {
+  it("records an upstream non-2xx status without returning data", async () => {
     stubUpstream({ error: "nope" }, 401);
 
     const response = await get("/v1/balance?target=deepseek");
     const body = (await response.json()) as {
-      deepseek: unknown;
+      deepseek?: unknown;
       _errors: Record<string, { code: string; status: number }>;
     };
 
-    expect(body.deepseek).toEqual({ error: "nope" });
+    expect(body.deepseek).toBeUndefined();
     expect(body._errors.deepseek).toMatchObject({
       code: "UPSTREAM_ERROR",
       status: 401
     });
+  });
+
+  it("records an unexpected response shape as PARSE_ERROR", async () => {
+    stubUpstream({ unexpected: true });
+
+    const response = await get("/v1/balance?target=deepseek");
+    const body = (await response.json()) as {
+      deepseek?: unknown;
+      _errors: Record<string, { code: string }>;
+    };
+
+    expect(body.deepseek).toBeUndefined();
+    expect(body._errors.deepseek?.code).toBe("PARSE_ERROR");
   });
 
   it("puts an unknown target in _errors", async () => {
@@ -142,11 +230,48 @@ describe("GET /v1/balance", () => {
     expect(response.status).toBe(400);
     expect(body.error.code).toBe("BAD_REQUEST");
   });
+
+  it("rejects an invalid target", async () => {
+    const response = await get("/v1/balance?target=_errors");
+    const body = (await response.json()) as { error: { code: string } };
+
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("BAD_REQUEST");
+  });
+});
+
+describe("GET /v1/balance/raw", () => {
+  it("returns the upstream body under the instance id", async () => {
+    stubUpstream(deepseekBody);
+
+    const response = await get("/v1/balance/raw?target=deepseek");
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(200);
+    expect(body.deepseek).toEqual(deepseekBody);
+    expect(body._errors).toEqual({});
+  });
+
+  it("forwards a non-2xx upstream body and records the status", async () => {
+    stubUpstream({ error: "nope" }, 401);
+
+    const response = await get("/v1/balance/raw?target=deepseek");
+    const body = (await response.json()) as {
+      deepseek: unknown;
+      _errors: Record<string, { code: string; status: number }>;
+    };
+
+    expect(body.deepseek).toEqual({ error: "nope" });
+    expect(body._errors.deepseek).toMatchObject({
+      code: "UPSTREAM_ERROR",
+      status: 401
+    });
+  });
 });
 
 describe("POST /v1/balance", () => {
   it("accepts a target array", async () => {
-    stubUpstream({ ok: true });
+    stubUpstream(deepseekBody);
 
     const response = await app.request(
       "/v1/balance",
@@ -163,10 +288,13 @@ describe("POST /v1/balance", () => {
     const body = (await response.json()) as Record<string, unknown>;
 
     expect(response.status).toBe(200);
-    expect(body.deepseek).toEqual({ ok: true });
+    expect(body.deepseek).toEqual({ kind: "money", balance: 6.22 });
   });
 
-  it("rejects a string target", async () => {
+  it("accepts a comma separated target string", async () => {
+    const mock = vi.fn(async () => Response.json(deepseekBody));
+    vi.stubGlobal("fetch", mock);
+
     const response = await app.request(
       "/v1/balance",
       {
@@ -175,7 +303,27 @@ describe("POST /v1/balance", () => {
           "X-Gateway-Token": TOKEN,
           "content-type": "application/json"
         },
-        body: JSON.stringify({ target: "deepseek" })
+        body: JSON.stringify({ target: "DeepSeek,deepseek" })
+      },
+      baseEnv()
+    );
+    const body = (await response.json()) as Record<string, unknown>;
+
+    expect(response.status).toBe(200);
+    expect(body.deepseek).toEqual({ kind: "money", balance: 6.22 });
+    expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a non-string target", async () => {
+    const response = await app.request(
+      "/v1/balance",
+      {
+        method: "POST",
+        headers: {
+          "X-Gateway-Token": TOKEN,
+          "content-type": "application/json"
+        },
+        body: JSON.stringify({ target: 1 })
       },
       baseEnv()
     );
@@ -236,7 +384,7 @@ describe("rate limiting", () => {
   });
 
   it("allows the request when the binding is missing", async () => {
-    stubUpstream({ ok: true });
+    stubUpstream(deepseekBody);
 
     const response = await get(
       "/v1/balance?target=deepseek",

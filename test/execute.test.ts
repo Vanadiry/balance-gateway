@@ -1,33 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { execute } from "../src/execute";
-import { MAX_RESPONSE_BYTES } from "../src/http";
+import { MAX_RESPONSE_BYTES, sendRequest } from "../src/http";
 import type { GatewayEnv, InstanceConfig } from "../src/types";
 
 const instance: InstanceConfig = {
-  id: "relay-a",
-  enabled: true,
-  endpoint: "https://relay.example.com/balance",
-  method: "GET",
-  query: { probe: "1" },
-  headers: { accept: "application/json" },
-  auth: {
-    scheme: "static-headers",
-    headers: { authorization: "Bearer {{CUSTOM_TOKEN}}" }
-  },
-  timeoutMs: 1000,
-  allowPrivate: false
+  id: "deepseek",
+  preset: "deepseek",
+  secrets: { token: "DEEPSEEK_KEY" }
 };
 
-const env: GatewayEnv = { CUSTOM_TOKEN: "tkn" };
+const env: GatewayEnv = { DEEPSEEK_KEY: "tkn" };
 
 function stubFetch(body: unknown, status = 200) {
   const text = typeof body === "string" ? body : JSON.stringify(body);
-  const mock = vi.fn(
-    async () =>
-      new Response(text, {
-        status
-      })
-  );
+  const mock = vi.fn(async () => new Response(text, { status }));
   vi.stubGlobal("fetch", mock);
   return mock;
 }
@@ -42,29 +28,20 @@ afterEach(() => {
 });
 
 describe("execute", () => {
-  it("merges query, request headers and auth headers", async () => {
-    const mock = stubFetch({ data: { balance: 12.5 } });
+  it("builds and sends a preset request", async () => {
+    const mock = stubFetch({ balance_infos: [] });
 
     const result = await execute(instance, env);
 
     expect(result.status).toBe(200);
-    expect(JSON.parse(result.body)).toEqual({ data: { balance: 12.5 } });
+    expect(JSON.parse(result.body)).toEqual({ balance_infos: [] });
 
     const [url, init] = firstCall(mock);
-    expect(url).toBe("https://relay.example.com/balance?probe=1");
+    expect(url).toBe("https://api.deepseek.com/user/balance");
+    expect(init.method).toBe("GET");
     expect(init.headers).toMatchObject({
-      accept: "application/json",
-      authorization: "Bearer tkn"
+      Authorization: "Bearer tkn"
     });
-  });
-
-  it("lets auth headers override request headers", async () => {
-    const mock = stubFetch({});
-
-    await execute({ ...instance, headers: { authorization: "old" } }, env);
-
-    const [, init] = firstCall(mock);
-    expect(init.headers).toMatchObject({ authorization: "Bearer tkn" });
   });
 
   it("returns non-2xx responses without throwing", async () => {
@@ -76,29 +53,36 @@ describe("execute", () => {
     expect(result.body).toBe("unauthorized");
   });
 
-  it("fails when a referenced secret is missing", async () => {
+  it("fails when a required secret is missing", async () => {
     stubFetch({});
     await expect(execute(instance, {})).rejects.toMatchObject({
       code: "CONFIG_ERROR"
     });
   });
 
-  it("sends a POST body with JSON content type by default", async () => {
+  it("fails for an unknown preset", async () => {
+    stubFetch({});
+    await expect(
+      execute({ ...instance, preset: "missing" }, env)
+    ).rejects.toMatchObject({ code: "CONFIG_ERROR" });
+  });
+
+  it("sends a POST body", async () => {
     const mock = stubFetch({ ok: true });
 
-    await execute(
+    await sendRequest(
       {
-        ...instance,
+        url: "https://example.com/balance",
         method: "POST",
-        body: '{"token":"{{CUSTOM_TOKEN}}"}'
+        headers: {},
+        body: '{"token":"x"}'
       },
-      env
+      1000
     );
 
     const [, init] = firstCall(mock);
     expect(init.method).toBe("POST");
-    expect(init.body).toBe('{"token":"tkn"}');
-    expect(init.headers).toMatchObject({ "content-type": "application/json" });
+    expect(init.body).toBe('{"token":"x"}');
   });
 
   it("accepts a response at the size limit", async () => {

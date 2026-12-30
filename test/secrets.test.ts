@@ -1,35 +1,53 @@
 import { describe, expect, it } from "vitest";
-import { missingSecrets } from "../src/secrets";
-import type { GatewayEnv } from "../src/types";
+import { missingSecretNames, resolveInstanceSecrets } from "../src/secrets";
+import type { GatewayEnv, InstanceConfig } from "../src/types";
 
-const env: GatewayEnv = { ARK_AK: "ak", ARK_SK: "sk" };
+const deepseek: InstanceConfig = {
+  id: "deepseek",
+  preset: "deepseek",
+  secrets: { token: "DEEPSEEK_KEY" }
+};
 
-describe("missingSecrets", () => {
-  it("returns no missing names when every placeholder is set", () => {
-    expect(missingSecrets("Bearer {{ARK_AK}}", env)).toEqual([]);
+const ark: InstanceConfig = {
+  id: "ark",
+  preset: "ark",
+  secrets: { accessKey: "ARK_AK", secretKey: "ARK_SK" }
+};
+
+describe("missingSecretNames", () => {
+  it("returns no names when every secret is set", () => {
+    const env: GatewayEnv = { DEEPSEEK_KEY: "key" };
+    expect(missingSecretNames(deepseek, env)).toEqual([]);
   });
 
-  it("finds missing names in nested objects", () => {
-    expect(
-      missingSecrets(
-        {
-          headers: { Authorization: "Bearer {{ARK_AK}}" },
-          body: '{"token":"{{MISSING}}" }'
-        },
-        env
-      )
-    ).toEqual(["MISSING"]);
+  it("reports missing and empty values", () => {
+    expect(missingSecretNames(deepseek, {})).toEqual(["DEEPSEEK_KEY"]);
+    expect(missingSecretNames(deepseek, { DEEPSEEK_KEY: "" })).toEqual([
+      "DEEPSEEK_KEY"
+    ]);
   });
 
-  it("treats empty values as missing", () => {
-    expect(missingSecrets("{{EMPTY}}", { EMPTY: "" })).toEqual(["EMPTY"]);
+  it("reports all missing slots of a preset", () => {
+    expect(missingSecretNames(ark, { ARK_AK: "ak" })).toEqual(["ARK_SK"]);
+    expect(missingSecretNames(ark, {})).toEqual(["ARK_AK", "ARK_SK"]);
+  });
+});
+
+describe("resolveInstanceSecrets", () => {
+  it("maps slots to secret values", () => {
+    expect(resolveInstanceSecrets(ark, { ARK_AK: "ak", ARK_SK: "sk" })).toEqual(
+      { accessKey: "ak", secretKey: "sk" }
+    );
   });
 
-  it("ignores strings without placeholders", () => {
-    expect(missingSecrets("plain text", env)).toEqual([]);
-  });
-
-  it("deduplicates repeated names", () => {
-    expect(missingSecrets("{{A}} {{A}} {{B}}", {})).toEqual(["A", "B"]);
+  it("throws CONFIG_ERROR with the missing names", () => {
+    expect(() => resolveInstanceSecrets(deepseek, {})).toThrowError(
+      /missing secret: DEEPSEEK_KEY/
+    );
+    try {
+      resolveInstanceSecrets(deepseek, {});
+    } catch (error) {
+      expect(error).toMatchObject({ code: "CONFIG_ERROR" });
+    }
   });
 });

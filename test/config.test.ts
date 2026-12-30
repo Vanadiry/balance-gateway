@@ -1,30 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { findInstance, getConfig, parseConfig } from "../src/config";
-import type { GatewayEnv } from "../src/types";
 
 const valid = {
   instances: [
     {
-      id: "relay-a",
-      endpoint: "https://relay.example.com/balance",
-      auth: {
-        scheme: "static-headers",
-        headers: { Authorization: "Bearer {{TOKEN}}" }
-      }
+      id: "deepseek",
+      preset: "deepseek",
+      secrets: { token: "DEEPSEEK_KEY" }
     }
   ]
 };
 
 describe("config parsing", () => {
-  it("applies defaults", () => {
+  it("parses preset instances", () => {
     const config = parseConfig(valid);
-    const instance = config.instances[0]!;
-
-    expect(instance.method).toBe("GET");
-    expect(instance.timeoutMs).toBe(8000);
-    expect(instance.enabled).toBe(true);
-    expect(instance.query).toEqual({});
-    expect(instance.headers).toEqual({});
+    expect(config.instances).toEqual([
+      {
+        id: "deepseek",
+        preset: "deepseek",
+        secrets: { token: "DEEPSEEK_KEY" }
+      }
+    ]);
   });
 
   it("applies rate limit defaults", () => {
@@ -63,113 +59,102 @@ describe("config parsing", () => {
     expect(() => getConfig()).not.toThrow();
   });
 
-  it("ignores the legacy CONFIG env", () => {
-    const config = getConfig({
-      CONFIG: JSON.stringify({
-        instances: [
-          {
-            id: "relay",
-            endpoint: "https://relay.example.com/balance",
-            auth: { scheme: "bearer", token: "{{TOKEN}}" }
-          }
-        ]
-      })
-    } satisfies GatewayEnv);
-
-    expect(config.instances.some((item) => item.id === "relay")).toBe(false);
-  });
-
-  it("does not fail on an invalid CONFIG env", () => {
-    expect(() => getConfig({ CONFIG: "{" } satisfies GatewayEnv)).not.toThrow();
-  });
-
   it("rejects duplicate ids", () => {
     expect(() =>
       parseConfig({ instances: [valid.instances[0], valid.instances[0]] })
     ).toThrow(/duplicate/);
   });
 
-  it("rejects non-https endpoints", () => {
+  it("rejects unknown presets", () => {
+    expect(() =>
+      parseConfig({
+        instances: [{ id: "a", preset: "nope", secrets: { token: "KEY" } }]
+      })
+    ).toThrow(/unknown preset/);
+  });
+
+  it("rejects missing preset", () => {
+    expect(() =>
+      parseConfig({
+        instances: [{ id: "a", secrets: { token: "KEY" } }]
+      })
+    ).toThrow(/preset is missing/);
+  });
+
+  it("rejects missing secret slots", () => {
+    expect(() =>
+      parseConfig({
+        instances: [{ id: "ark", preset: "ark", secrets: { accessKey: "AK" } }]
+      })
+    ).toThrow(/missing secret slot secretKey/);
+    expect(() =>
+      parseConfig({
+        instances: [{ id: "deepseek", preset: "deepseek" }]
+      })
+    ).toThrow(/secrets is not an object/);
+  });
+
+  it("rejects unknown secret slots and empty secret names", () => {
     expect(() =>
       parseConfig({
         instances: [
           {
-            id: "a",
-            endpoint: "http://relay.example.com",
-            auth: valid.instances[0]!.auth
+            id: "deepseek",
+            preset: "deepseek",
+            secrets: { token: "KEY", extra: "OTHER" }
           }
         ]
       })
-    ).toThrow(/https/);
+    ).toThrow(/unknown secret slot extra/);
+    expect(() =>
+      parseConfig({
+        instances: [
+          { id: "deepseek", preset: "deepseek", secrets: { token: "" } }
+        ]
+      })
+    ).toThrow(/non-empty string/);
   });
 
-  it("rejects private hosts unless allowed", () => {
+  it("rejects legacy request fields", () => {
     expect(() =>
       parseConfig({
         instances: [
           {
-            id: "a",
-            endpoint: "https://127.0.0.1/balance",
-            auth: valid.instances[0]!.auth
+            ...valid.instances[0],
+            endpoint: "https://relay.example.com/balance"
           }
         ]
       })
-    ).toThrow(/private/);
-
-    const config = parseConfig({
-      instances: [
-        {
-          id: "a",
-          endpoint: "http://127.0.0.1/balance",
-          auth: valid.instances[0]!.auth,
-          allowPrivate: true
-        }
-      ]
-    });
-    expect(config.instances[0]!.allowPrivate).toBe(true);
+    ).toThrow(/unknown field endpoint/);
   });
 
-  it("rejects unknown auth schemes", () => {
+  it("enforces the id format and reserved ids", () => {
+    for (const id of [
+      "Ark",
+      "ark.json",
+      "-ark",
+      "_errors",
+      "__proto__",
+      "a".repeat(64)
+    ]) {
+      expect(() =>
+        parseConfig({
+          instances: [{ id, preset: "deepseek", secrets: { token: "KEY" } }]
+        })
+      ).toThrow(/id does not match|id is reserved/);
+    }
     expect(() =>
       parseConfig({
         instances: [
-          {
-            id: "a",
-            endpoint: "https://relay.example.com",
-            auth: { scheme: "nope" }
-          }
+          { id: "ark_1", preset: "deepseek", secrets: { token: "KEY" } }
         ]
       })
-    ).toThrow(/unknown auth scheme/);
-  });
-
-  it("rejects invalid scheme config", () => {
-    expect(() =>
-      parseConfig({
-        instances: [
-          {
-            id: "a",
-            endpoint: "https://relay.example.com",
-            auth: { scheme: "static-headers" }
-          }
-        ]
-      })
-    ).toThrow(/requires headers/);
-  });
-
-  it("rejects missing auth", () => {
-    expect(() =>
-      parseConfig({
-        instances: [{ id: "a", endpoint: "https://relay.example.com" }]
-      })
-    ).toThrow(/auth is missing/);
+    ).not.toThrow();
   });
 
   it("finds instances by id", () => {
     const config = parseConfig(valid);
-    expect(findInstance("relay-a", config).endpoint).toBe(
-      "https://relay.example.com/balance"
-    );
+    expect(findInstance("deepseek", config).preset).toBe("deepseek");
     expect(() => findInstance("missing", config)).toThrowError(/not found/);
   });
 });

@@ -2,33 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   canonicalQuery,
   formatDate,
-  hmacSha256SigV4,
   percentEncode,
   signSigV4
 } from "../src/auth/hmac-sha256-sigv4";
-import { parseConfig } from "../src/config";
 import { execute } from "../src/execute";
+import { ark } from "../src/presets/ark";
 import type { GatewayEnv, InstanceConfig } from "../src/types";
 
 const instance: InstanceConfig = {
-  id: "billing",
-  enabled: true,
-  endpoint: "https://billing.volcengineapi.com/",
-  method: "GET",
-  query: {
-    Action: "QueryBalanceAcct",
-    Version: "2022-01-01"
-  },
-  headers: {},
-  auth: {
-    scheme: "hmac-sha256-sigv4",
-    accessKey: "{{ARK_AK}}",
-    secretKey: "{{ARK_SK}}",
-    region: "cn-beijing",
-    service: "billing"
-  },
-  timeoutMs: 1000,
-  allowPrivate: false
+  id: "ark",
+  preset: "ark",
+  secrets: { accessKey: "ARK_AK", secretKey: "ARK_SK" }
 };
 
 const env: GatewayEnv = { ARK_AK: "ak", ARK_SK: "sk" };
@@ -98,7 +82,7 @@ describe("hmac-sha256-sigv4 signature", () => {
   });
 });
 
-describe("hmac-sha256-sigv4 scheme", () => {
+describe("ark preset", () => {
   it("signs the request headers", async () => {
     const mock = stubFetch({ Code: "200" });
 
@@ -116,64 +100,16 @@ describe("hmac-sha256-sigv4 scheme", () => {
     );
   });
 
-  it("fails when a referenced secret is missing", async () => {
+  it("fails when credentials are missing", async () => {
     stubFetch({});
     await expect(execute(instance, {})).rejects.toMatchObject({
       code: "CONFIG_ERROR"
     });
   });
 
-  it("rejects missing region or service", () => {
-    expect(() =>
-      hmacSha256SigV4.validate({
-        scheme: "hmac-sha256-sigv4",
-        accessKey: "ak",
-        secretKey: "sk",
-        service: "billing"
-      })
-    ).toThrow(/requires region/);
-
-    expect(() =>
-      hmacSha256SigV4.validate({
-        scheme: "hmac-sha256-sigv4",
-        accessKey: "ak",
-        secretKey: "sk",
-        region: "cn-beijing"
-      })
-    ).toThrow(/requires service/);
-  });
-
-  it("rejects a malformed signedHeaders", () => {
-    expect(() =>
-      hmacSha256SigV4.validate({
-        scheme: "hmac-sha256-sigv4",
-        accessKey: "ak",
-        secretKey: "sk",
-        region: "cn-beijing",
-        service: "billing",
-        signedHeaders: "host;x-date"
-      })
-    ).toThrow(/signedHeaders/);
-  });
-});
-
-describe("config with hmac-sha256-sigv4", () => {
-  it("rejects missing region", () => {
-    expect(() =>
-      parseConfig({
-        instances: [
-          {
-            id: "billing",
-            endpoint: "https://billing.volcengineapi.com/",
-            auth: {
-              scheme: "hmac-sha256-sigv4",
-              accessKey: "{{ARK_AK}}",
-              secretKey: "{{ARK_SK}}",
-              service: "billing"
-            }
-          }
-        ]
-      })
-    ).toThrow(/requires region/);
+  it("parses Result.AvailableBalance", () => {
+    expect(
+      ark.parse(JSON.stringify({ Result: { AvailableBalance: "10.04" } }))
+    ).toEqual({ kind: "money", balance: 10.04 });
   });
 });

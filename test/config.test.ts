@@ -55,6 +55,30 @@ describe("config parsing", () => {
     );
   });
 
+  it("rejects null rate limit fields instead of applying defaults", () => {
+    expect(() =>
+      parseConfig({ rateLimit: { enabled: null }, instances: [] })
+    ).toThrow(/rateLimit.enabled/);
+    expect(() =>
+      parseConfig({ rateLimit: { limit: null }, instances: [] })
+    ).toThrow(/rateLimit.limit/);
+    expect(() =>
+      parseConfig({ rateLimit: { windowSeconds: null }, instances: [] })
+    ).toThrow(/rateLimit.windowSeconds/);
+  });
+
+  it("rejects unknown root and rateLimit fields", () => {
+    expect(() => parseConfig({ instances: [], extra: true })).toThrow(
+      /config field extra is not allowed/
+    );
+    expect(() =>
+      parseConfig({ instances: [], rateLimit: { limt: 1 } })
+    ).toThrow(/rateLimit.limt is not allowed/);
+    expect(() => parseConfig({ instances: [], $comment: 123 })).toThrow(
+      /config\.\$comment is not a string/
+    );
+  });
+
   it("loads the repository config", () => {
     expect(() => getConfig()).not.toThrow();
   });
@@ -113,6 +137,32 @@ describe("config parsing", () => {
         ]
       })
     ).toThrow(/non-empty string/);
+    expect(() =>
+      parseConfig({
+        instances: [
+          { id: "deepseek", preset: "deepseek", secrets: { token: "   " } }
+        ]
+      })
+    ).toThrow(/valid secret name/);
+  });
+
+  it("rejects invalid or reserved secret names", () => {
+    for (const name of [
+      "DEEPSEEK-KEY",
+      "DEEPSEEK KEY",
+      "1KEY",
+      "GATEWAY_TOKEN",
+      "ACCESS_TOKENS",
+      "RATE_LIMITER"
+    ]) {
+      expect(() =>
+        parseConfig({
+          instances: [
+            { id: "deepseek", preset: "deepseek", secrets: { token: name } }
+          ]
+        })
+      ).toThrow(/valid secret name|reserved name/);
+    }
   });
 
   it("rejects legacy request fields", () => {

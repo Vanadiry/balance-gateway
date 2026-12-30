@@ -56,7 +56,8 @@
             "type": "object",
             "additionalProperties": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
             },
             "description": "预设密钥槽位到 Worker Secret 名称的映射。"
           }
@@ -68,7 +69,17 @@
             },
             "then": {
               "properties": {
-                "secrets": { "required": ["token"] }
+                "secrets": {
+                  "additionalProperties": false,
+                  "required": ["token"],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  }
+                }
               }
             }
           },
@@ -78,7 +89,17 @@
             },
             "then": {
               "properties": {
-                "secrets": { "required": ["token"] }
+                "secrets": {
+                  "additionalProperties": false,
+                  "required": ["token"],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  }
+                }
               }
             }
           },
@@ -88,7 +109,17 @@
             },
             "then": {
               "properties": {
-                "secrets": { "required": ["token"] }
+                "secrets": {
+                  "additionalProperties": false,
+                  "required": ["token"],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  }
+                }
               }
             }
           },
@@ -98,7 +129,22 @@
             },
             "then": {
               "properties": {
-                "secrets": { "required": ["accessKey", "secretKey"] }
+                "secrets": {
+                  "additionalProperties": false,
+                  "required": ["accessKey", "secretKey"],
+                  "properties": {
+                    "accessKey": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "secretKey": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  }
+                }
               }
             }
           },
@@ -108,7 +154,22 @@
             },
             "then": {
               "properties": {
-                "secrets": { "required": ["accessKey", "secretKey"] }
+                "secrets": {
+                  "additionalProperties": false,
+                  "required": ["accessKey", "secretKey"],
+                  "properties": {
+                    "accessKey": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    },
+                    "secretKey": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                    }
+                  }
+                }
               }
             }
           }

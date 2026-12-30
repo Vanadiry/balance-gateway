@@ -10,7 +10,15 @@ import type {
   RateLimitConfig
 } from "./types";
 
+const ROOT_FIELDS = new Set(["$schema", "$comment", "rateLimit", "instances"]);
+const RATE_LIMIT_FIELDS = new Set(["enabled", "limit", "windowSeconds"]);
 const INSTANCE_FIELDS = new Set(["id", "preset", "secrets"]);
+const SECRET_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const RESERVED_SECRET_NAMES = new Set([
+  "GATEWAY_TOKEN",
+  "ACCESS_TOKENS",
+  "RATE_LIMITER"
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -26,12 +34,18 @@ function parseRateLimit(value: unknown): RateLimitConfig {
   }
   if (!isRecord(value)) throw new Error("rateLimit is not an object");
 
-  const enabled = value.enabled ?? true;
+  for (const field of Object.keys(value)) {
+    if (!RATE_LIMIT_FIELDS.has(field)) {
+      throw new Error(`rateLimit.${field} is not allowed`);
+    }
+  }
+
+  const enabled = value.enabled === undefined ? true : value.enabled;
   if (typeof enabled !== "boolean") {
     throw new Error("rateLimit.enabled is not a boolean");
   }
 
-  const limit = value.limit ?? 10;
+  const limit = value.limit === undefined ? 10 : value.limit;
   if (
     typeof limit !== "number" ||
     !Number.isInteger(limit) ||
@@ -41,7 +55,8 @@ function parseRateLimit(value: unknown): RateLimitConfig {
     throw new Error("rateLimit.limit is not an integer between 1 and 10000");
   }
 
-  const windowSeconds = value.windowSeconds ?? 60;
+  const windowSeconds =
+    value.windowSeconds === undefined ? 60 : value.windowSeconds;
   if (
     typeof windowSeconds !== "number" ||
     !Number.isInteger(windowSeconds) ||
@@ -68,8 +83,14 @@ function parseSecrets(
     if (!preset.secretSlots.includes(slot)) {
       fail(index, `unknown secret slot ${slot}`);
     }
-    if (typeof name !== "string" || name.trim().length === 0) {
+    if (typeof name !== "string" || name.length === 0) {
       fail(index, `secrets.${slot} is not a non-empty string`);
+    }
+    if (!SECRET_NAME_PATTERN.test(name)) {
+      fail(index, `secrets.${slot} is not a valid secret name`);
+    }
+    if (RESERVED_SECRET_NAMES.has(name)) {
+      fail(index, `secrets.${slot} references reserved name ${name}`);
     }
     secrets[slot] = name;
   }
@@ -121,6 +142,18 @@ function parseInstance(value: unknown, index: number): InstanceConfig {
 export function parseConfig(value: unknown): GatewayConfig {
   if (!isRecord(value)) throw new Error("config is not an object");
 
+  for (const field of Object.keys(value)) {
+    if (!ROOT_FIELDS.has(field)) {
+      throw new Error(`config field ${field} is not allowed`);
+    }
+  }
+  if (value.$schema !== undefined && typeof value.$schema !== "string") {
+    throw new Error("config.$schema is not a string");
+  }
+  if (value.$comment !== undefined && typeof value.$comment !== "string") {
+    throw new Error("config.$comment is not a string");
+  }
+
   const raw = value.instances;
   if (!Array.isArray(raw)) throw new Error("config.instances is not an array");
 
@@ -151,19 +184,9 @@ try {
 // 配置只来自仓库里的 config.json
 export function getConfig(): GatewayConfig {
   if (!bundledConfig) {
-    throw new GatewayError(
-      "CONFIG_ERROR",
-      bundledError ?? "Invalid config",
-      503
-    );
+    throw new GatewayError("CONFIG_ERROR", "Invalid config", 503);
   }
   return bundledConfig;
-}
-
-export function listInstances(
-  source: GatewayConfig = getConfig()
-): InstanceConfig[] {
-  return source.instances;
 }
 
 export function findInstance(

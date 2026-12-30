@@ -67,6 +67,39 @@ describe("config schema", () => {
     );
   });
 
+  it("rejects unknown secret slots", () => {
+    const broken = cloneConfig();
+    (firstInstance(broken).secrets as Dict).extra = "OTHER";
+
+    expect(validate(schema as Dict, broken).join("\n")).toContain(
+      "not allowed"
+    );
+  });
+
+  it("rejects invalid secret names", () => {
+    for (const name of ["", "   ", "DEEPSEEK-KEY", "GATEWAY TOKEN"]) {
+      const broken = cloneConfig();
+      (firstInstance(broken).secrets as Dict).token = name;
+
+      const errors = validate(schema as Dict, broken).join("\n");
+      expect(errors).toMatch(/shorter than 1|does not match/);
+    }
+  });
+
+  it("rejects unknown root and rateLimit fields", () => {
+    const unknownRoot = cloneConfig();
+    unknownRoot.extra = true;
+    expect(validate(schema as Dict, unknownRoot).join("\n")).toContain(
+      "not allowed"
+    );
+
+    const unknownRate = cloneConfig();
+    (unknownRate.rateLimit as Dict).limt = 1;
+    expect(validate(schema as Dict, unknownRate).join("\n")).toContain(
+      "not allowed"
+    );
+  });
+
   it("rejects an out-of-range rate limit", () => {
     const broken = cloneConfig();
     (broken.rateLimit as Dict).limit = 0;

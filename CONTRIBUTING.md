@@ -15,7 +15,7 @@ cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-本地开发时，程序读取 `.dev.vars` 中的 Key。  
+本地开发时，程序读取 `.dev.vars` 中的 Key，用于替代生产环境的 Worker Secret。  
 获取各个平台的 Key，以及配置程序，请查看 doc 目录下相关文档。
 
 请勿提交你的 `.dev.vars`。

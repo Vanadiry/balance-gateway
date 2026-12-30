@@ -61,8 +61,8 @@ The gateway token `GATEWAY_TOKEN` can be passed in the following ways:
 
 ### Endpoints
 
-- `GET /v1/balance`, `POST /v1/balance`: return the unified balance format
-- `GET /v1/balance/raw`, `POST /v1/balance/raw`: return the upstream response as-is
+- `GET/POST /v1/balance`: return the unified balance format
+- `GET/POST /v1/balance/raw`: return the upstream response as-is, wrapped under the instance `id`
 - `GET /healthz`: check that the service is online, no token required
 
 The `kind` of a unified balance is `money` or `quota`. Example for a money balance:

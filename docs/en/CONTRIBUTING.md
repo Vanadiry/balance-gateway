@@ -17,7 +17,7 @@ cp .dev.vars.example .dev.vars
 pnpm dev
 ```
 
-During local development, the program reads keys from `.dev.vars`.  
+During local development, the program reads keys from `.dev.vars`, which replaces Worker Secrets in production.  
 For keys of each platform and configuration, see the related documents under the doc directory.
 
 Do not commit your `.dev.vars`.

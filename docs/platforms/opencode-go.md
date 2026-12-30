@@ -27,7 +27,7 @@ OpenCode Go 返回配额类余额：
 ```jsonc
 {
   "kind": "quota",
-  "balance": 1, // 月窗口剩余比例
+  "balance": 0.62, // 月窗口剩余比例
   "detail": {
     "rolling": { // 5 小时窗口
       "balance": 1, // 剩余比例，范围 0 到 1
@@ -49,4 +49,4 @@ OpenCode Go 返回配额类余额：
 
 ## 原始响应
 
-`/v1/balance/raw` 返回上游的 `usage` 对象，其中 `percent` 为已用百分比，`status` 为 `ok` 或 `rate-limited`。
+`/v1/balance/raw` 返回上游响应中的 `usage` 对象，`percent` 为已用百分比，`status` 为 `ok` 或 `rate-limited`。

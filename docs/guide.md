@@ -59,8 +59,8 @@
 
 ### 接口
 
-- `GET /v1/balance`、`POST /v1/balance`：返回统一余额格式
-- `GET /v1/balance/raw`、`POST /v1/balance/raw`：原样返回上游响应
+- `GET/POST /v1/balance`：返回统一余额格式
+- `GET/POST /v1/balance/raw`：原样返回上游响应（包裹在实例 `id` 下）
 - `GET /healthz`：确认服务在线，不需要令牌
 
 统一余额的 `kind` 为 `money` 或 `quota`。金额类示例：

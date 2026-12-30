@@ -29,7 +29,7 @@ OpenCode Go returns a quota balance:
 ```jsonc
 {
   "kind": "quota",
-  "balance": 1, // Remaining ratio of the monthly window
+  "balance": 0.62, // Remaining ratio of the monthly window
   "detail": {
     "rolling": { // 5-hour window
       "balance": 1, // Remaining ratio, 0 to 1

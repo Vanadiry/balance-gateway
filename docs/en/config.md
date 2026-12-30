@@ -4,8 +4,8 @@
 
 [简体中文](../config.md)
 
-`config.json` controls instances, rate limiting and access tokens. Each instance binds to a built-in preset.  
-Redeploy after changing the configuration.
+`config.json` controls instances and rate limiting. Each instance binds to a built-in preset.  
+Access tokens are configured through Worker Secrets. Redeploy after changing the configuration.
 
 ## Instances
 
@@ -43,7 +43,8 @@ Each instance declares a preset and the secret names that preset needs. Example:
 
 ### Secrets
 
-Values in `secrets` are variable names from Worker Secrets or local `.dev.vars`.  
+Values in `secrets` are variable names from Worker Secrets, must start with a letter or underscore, and contain only letters, digits and underscores.  
+`GATEWAY_TOKEN`, `ACCESS_TOKENS` and `RATE_LIMITER` are reserved names and cannot be used.  
 Every slot a preset needs must be declared in `secrets`, with no default secret name and no fallback.  
 The same preset can be configured for multiple instances, each with a different `id` and secret names.
 
@@ -65,7 +66,7 @@ When the `RATE_LIMITER` binding is missing or the Durable Object fails, the gate
 ## Access Tokens
 
 Use `GATEWAY_TOKEN` for a single client, or `ACCESS_TOKENS` for multiple clients.  
-`ACCESS_TOKENS` is a JSON array stored in a Worker Secret:
+`ACCESS_TOKENS` is a JSON array stored in a Worker Secret (do not put it in config!):
 
 ```json
 [
@@ -74,6 +75,7 @@ Use `GATEWAY_TOKEN` for a single client, or `ACCESS_TOKENS` for multiple clients
 ]
 ```
 
-`allow` controls which instances a token can query. Omitting it, writing `"*"`, or writing `["*"]` allows all instances; an empty array is a configuration error and allows nothing.  
+`name` must be non-empty and unique.  
+`allow` controls which instances a token can query. Omitting it, writing only `"*"`, or writing `["*"]` allows all instances.  
 When `ACCESS_TOKENS` is configured, `GATEWAY_TOKEN` no longer takes effect.  
 Rate limits are counted independently by `name`.

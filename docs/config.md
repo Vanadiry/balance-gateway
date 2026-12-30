@@ -2,8 +2,8 @@
 
 [English](en/config.md)
 
-`config.json` 控制实例、限流和访问令牌。每个实例绑定一个内置预设。  
-修改配置后需要重新部署。
+`config.json` 控制实例和限流。每个实例绑定一个内置预设。  
+访问令牌通过 Worker Secret 配置。修改配置后需要重新部署。
 
 ## 实例
 
@@ -41,7 +41,8 @@
 
 ### 密钥
 
-`secrets` 的值是 Worker Secret 或本地 `.dev.vars` 中的变量名。  
+`secrets` 的值是 Worker Secret 中的变量名，需以字母或下划线开头，只包含字母、数字和下划线。  
+`GATEWAY_TOKEN`、`ACCESS_TOKENS`、`RATE_LIMITER` 是保留名称，不可使用。  
 预设需要的槽位必须在 `secrets` 中全部声明，没有默认密钥名，也没有回退。  
 同一预设可以配置多个实例，每个实例使用不同的 `id` 和密钥名称。
 
@@ -63,7 +64,7 @@
 ## 访问令牌
 
 单个客户端使用 `GATEWAY_TOKEN`，多个客户端改用 `ACCESS_TOKENS`。  
-`ACCESS_TOKENS` 的值是 JSON 数组，写入 Worker Secret：
+`ACCESS_TOKENS` 的值为 JSON 数组，写入 Worker Secret（请勿在 config 中写入！）：
 
 ```json
 [
@@ -72,6 +73,7 @@
 ]
 ```
 
-`allow` 控制令牌允许查询的实例。不写、写 `"*"` 或写 `["*"]` 表示全部；空数组视为配置错误，不会放行。  
+`name` 必须非空且唯一。  
+`allow` 控制令牌允许查询的实例。不写、仅写 `"*"` 或 `["*"]` 表示全部。  
 配置 `ACCESS_TOKENS` 后，`GATEWAY_TOKEN` 不再生效。  
 限流按 `name` 独立计算。

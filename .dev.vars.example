@@ -5,6 +5,9 @@
 
 GATEWAY_TOKEN=
 
+# 多客户端令牌，JSON 数组，配置后 GATEWAY_TOKEN 失效
+# ACCESS_TOKENS=[{"name":"app1","token":"your-token","allow":["*"]}]
+
 # DEEPSEEK_KEY=
 # GLM_KEY=
 # ARK_AK=

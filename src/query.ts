@@ -7,17 +7,29 @@ import type {
   QueryResult
 } from "./types";
 
+function isTimeoutError(error: unknown): boolean {
+  let current: unknown = error;
+  while (current instanceof Error) {
+    if (current.name === "TimeoutError" || current.name === "AbortError") {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
 function normalizeError(error: unknown): { code: ErrorCode; message: string } {
   if (error instanceof GatewayError) {
     return { code: error.code, message: error.message };
   }
-  if (error instanceof Error) {
-    if (error.name === "TimeoutError" || error.name === "AbortError") {
-      return { code: "TIMEOUT", message: "Upstream request timed out" };
-    }
-    return { code: "UPSTREAM_ERROR", message: error.message };
+  if (isTimeoutError(error)) {
+    return { code: "TIMEOUT", message: "Upstream request timed out" };
   }
-  return { code: "UPSTREAM_ERROR", message: String(error) };
+  console.warn(
+    "upstream request failed:",
+    error instanceof Error ? error.message : String(error)
+  );
+  return { code: "UPSTREAM_ERROR", message: "Upstream request failed" };
 }
 
 export async function queryInstance(

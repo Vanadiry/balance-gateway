@@ -23,17 +23,20 @@ export function resolveTargets(
       const instance = findInstance(id, config);
       if (!visible(instance, grant)) {
         errors[id] = {
-          code: "FORBIDDEN",
-          message: `Token cannot access instance: ${id}`
+          code: "TARGET_NOT_FOUND",
+          message: `instance not found: ${id}`
         };
         continue;
       }
 
       const missing = missingSecretNames(instance, env);
       if (missing.length > 0) {
+        console.warn(
+          `instance ${id} is missing secrets: ${missing.join(", ")}`
+        );
         errors[id] = {
           code: "CONFIG_ERROR",
-          message: `missing secret: ${missing.join(", ")}`
+          message: "Missing required secret"
         };
         continue;
       }
@@ -43,7 +46,11 @@ export function resolveTargets(
       if (error instanceof GatewayError) {
         errors[id] = { code: error.code, message: error.message };
       } else {
-        errors[id] = { code: "INTERNAL_ERROR", message: String(error) };
+        console.warn(
+          `failed to resolve target ${id}:`,
+          error instanceof Error ? error.message : String(error)
+        );
+        errors[id] = { code: "INTERNAL_ERROR", message: "Internal error" };
       }
     }
   }

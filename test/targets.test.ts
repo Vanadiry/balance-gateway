@@ -39,8 +39,10 @@ describe("resolveTargets", () => {
     expect(result.instances.map((instance) => instance.id)).toEqual(["ok"]);
     expect(result.errors.ok).toBeUndefined();
     expect(result.errors.missing).toMatchObject({ code: "CONFIG_ERROR" });
-    expect(result.errors.missing?.message).toContain("MISSING_KEY");
-    expect(result.errors.restricted).toMatchObject({ code: "FORBIDDEN" });
+    expect(result.errors.missing?.message).not.toContain("MISSING_KEY");
+    expect(result.errors.restricted).toMatchObject({
+      code: "TARGET_NOT_FOUND"
+    });
     expect(result.errors.nope).toMatchObject({ code: "TARGET_NOT_FOUND" });
   });
 

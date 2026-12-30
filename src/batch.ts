@@ -82,10 +82,14 @@ function parseResponse(
     if (error instanceof GatewayError) {
       return { error: { code: error.code, message: error.message } };
     }
+    console.warn(
+      `failed to parse response for ${instanceId}:`,
+      error instanceof Error ? error.message : String(error)
+    );
     return {
       error: {
         code: "PARSE_ERROR",
-        message: error instanceof Error ? error.message : String(error)
+        message: "Failed to parse upstream response"
       }
     };
   }

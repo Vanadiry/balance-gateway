@@ -16,6 +16,7 @@ async function readBody(response: Response): Promise<string> {
   if (declared !== null) {
     const size = Number(declared);
     if (Number.isFinite(size) && size > MAX_RESPONSE_BYTES) {
+      await response.body?.cancel().catch(() => undefined);
       throw new GatewayError(
         "UPSTREAM_ERROR",
         "Upstream response is too large"
@@ -65,6 +66,7 @@ export async function sendRequest(
     method: spec.method,
     headers: spec.headers,
     body: spec.body,
+    redirect: "manual",
     signal: AbortSignal.timeout(timeoutMs)
   });
 

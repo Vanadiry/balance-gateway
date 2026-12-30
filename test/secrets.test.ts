@@ -31,6 +31,11 @@ describe("missingSecretNames", () => {
     expect(missingSecretNames(ark, { ARK_AK: "ak" })).toEqual(["ARK_SK"]);
     expect(missingSecretNames(ark, {})).toEqual(["ARK_AK", "ARK_SK"]);
   });
+
+  it("ignores inherited properties on the env object", () => {
+    const env = Object.create({ DEEPSEEK_KEY: "inherited" }) as GatewayEnv;
+    expect(missingSecretNames(deepseek, env)).toEqual(["DEEPSEEK_KEY"]);
+  });
 });
 
 describe("resolveInstanceSecrets", () => {
@@ -40,14 +45,15 @@ describe("resolveInstanceSecrets", () => {
     );
   });
 
-  it("throws CONFIG_ERROR with the missing names", () => {
+  it("throws a generic CONFIG_ERROR when secrets are missing", () => {
     expect(() => resolveInstanceSecrets(deepseek, {})).toThrowError(
-      /missing secret: DEEPSEEK_KEY/
+      /Missing required secret/
     );
     try {
       resolveInstanceSecrets(deepseek, {});
     } catch (error) {
       expect(error).toMatchObject({ code: "CONFIG_ERROR" });
+      expect((error as Error).message).not.toContain("DEEPSEEK_KEY");
     }
   });
 });

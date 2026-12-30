@@ -39,6 +39,7 @@ describe("execute", () => {
     const [url, init] = firstCall(mock);
     expect(url).toBe("https://api.deepseek.com/user/balance");
     expect(init.method).toBe("GET");
+    expect(init.redirect).toBe("manual");
     expect(init.headers).toMatchObject({
       Authorization: "Bearer tkn"
     });

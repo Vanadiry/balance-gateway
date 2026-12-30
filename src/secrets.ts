@@ -2,6 +2,10 @@ import { GatewayError } from "./errors";
 import { getPreset } from "./presets/index";
 import type { GatewayEnv, InstanceConfig } from "./types";
 
+function readSecret(env: GatewayEnv, name: string): unknown {
+  return Object.hasOwn(env, name) ? env[name] : undefined;
+}
+
 export function missingSecretNames(
   instance: InstanceConfig,
   env: GatewayEnv
@@ -13,7 +17,7 @@ export function missingSecretNames(
   for (const slot of preset.secretSlots) {
     const name = instance.secrets[slot];
     if (typeof name !== "string" || name.length === 0) continue;
-    const value = env[name];
+    const value = readSecret(env, name);
     if (typeof value !== "string" || value.length === 0) {
       missing.add(name);
     }
@@ -38,7 +42,7 @@ export function resolveInstanceSecrets(
   const missing: string[] = [];
   for (const slot of preset.secretSlots) {
     const name = instance.secrets[slot];
-    const value = typeof name === "string" ? env[name] : undefined;
+    const value = typeof name === "string" ? readSecret(env, name) : undefined;
     if (typeof value !== "string" || value.length === 0) {
       missing.push(name ?? slot);
       continue;
@@ -47,11 +51,10 @@ export function resolveInstanceSecrets(
   }
 
   if (missing.length > 0) {
-    throw new GatewayError(
-      "CONFIG_ERROR",
-      `missing secret: ${missing.join(", ")}`,
-      503
+    console.warn(
+      `instance ${instance.id} is missing secrets: ${missing.join(", ")}`
     );
+    throw new GatewayError("CONFIG_ERROR", "Missing required secret", 503);
   }
   return result;
 }

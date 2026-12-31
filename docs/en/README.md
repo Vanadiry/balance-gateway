@@ -39,4 +39,4 @@ So I built this.
 Thank you for contributing to balance-gateway. Please read the [Contributing Guide](CONTRIBUTING.md).  
 This repository is licensed under the [GNU Affero General Public License v3.0](../../LICENSE) (AGPL-3.0-only), and contributions submitted to balance-gateway are released under the same license by default.  
 
-Copyright (C) 2026 Vanadiry
+Copyright © 2026-2027 Vanadiry
